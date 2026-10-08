@@ -711,3 +711,65 @@ async fn tags_require_successful_detail_and_access_check_before_mutation() {
         }
     }
 }
+
+/// Serves `/api/v2/documents` with one project-1 document per given body.
+async fn list_json(bodies: &[&str], keyword: Option<&str>) -> Value {
+    let server = MockServer::start().await;
+    let documents: Vec<_> = bodies
+        .iter()
+        .map(|plain| {
+            let mut doc = document(1);
+            doc["plain"] = json!(plain);
+            doc
+        })
+        .collect();
+    Mock::given(path("/api/v2/documents"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(documents))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let result = bridge::list_documents_bridge(
+        client(&server),
+        serde_json::from_value(json!({ "keyword": keyword })).unwrap(),
+        &access(None),
+    )
+    .await
+    .unwrap();
+    serde_json::to_value(result).unwrap()
+}
+
+#[tokio::test]
+async fn list_with_keyword_returns_matching_lines_instead_of_body() {
+    let crlf = "intro\r\nother\r\nfirst BETA\r\nnone\r\nAlpha again\r\n";
+    let many = (1..=8)
+        .map(|n| format!("beta {n}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let json = list_json(&[crlf, &many], Some(" alpha  beta ")).await;
+    for doc in json.as_array().unwrap() {
+        assert!(doc.get("plain").is_none());
+        assert!(doc.get("json").is_none());
+        assert!(doc.get("attachments").is_none());
+        assert_eq!(doc["title"], "設計");
+    }
+    assert_eq!(json[0]["matches"], "3\tfirst BETA\n5\tAlpha again\n");
+    assert_eq!(
+        json[1]["matches"],
+        "1\tbeta 1\n2\tbeta 2\n3\tbeta 3\n4\tbeta 4\n5\tbeta 5\n"
+    );
+}
+
+#[tokio::test]
+async fn list_keyword_matching_only_title_returns_empty_matches() {
+    let json = list_json(&["Document text"], Some("設計")).await;
+    assert_eq!(json[0]["matches"], "");
+}
+
+#[tokio::test]
+async fn list_without_keyword_omits_body_and_matches() {
+    for keyword in [None, Some("   ")] {
+        let json = list_json(&["Document text"], keyword).await;
+        assert!(json[0].get("plain").is_none());
+        assert!(json[0].get("matches").is_none());
+    }
+}

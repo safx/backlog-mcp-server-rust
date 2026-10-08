@@ -6,13 +6,13 @@ use tokio::sync::Mutex;
 
 use backlog_api_client::client::BacklogApiClient;
 use backlog_api_client::{
-    DocumentDetail, DownloadAttachmentParams, DownloadedFile, GetDocumentCommentsParams,
-    GetDocumentCommentsResponse, GetDocumentCountParams, GetDocumentCountResponse,
-    GetDocumentParams, GetDocumentTreeParams, GetDocumentTreeResponse, ListDocumentsParamsBuilder,
-    ListDocumentsResponse,
+    Document, DocumentDetail, DocumentTag, DownloadAttachmentParams, DownloadedFile,
+    GetDocumentCommentsParams, GetDocumentCommentsResponse, GetDocumentCountParams,
+    GetDocumentCountResponse, GetDocumentParams, GetDocumentTreeParams, GetDocumentTreeResponse,
+    ListDocumentsParamsBuilder,
 };
 use backlog_core::{
-    ProjectIdOrKey,
+    ProjectIdOrKey, User,
     identifier::{DocumentAttachmentId, DocumentId, ProjectId},
 };
 
@@ -57,6 +57,59 @@ pub(crate) struct DocumentContentPage {
     pub truncated_line: Option<u32>,
     #[serde(skip)]
     pub text: String,
+}
+
+/// One `document_list_get` row. The body is omitted because the list API returns it in full
+/// for every row; with a keyword, `matches` keeps the body lines that explain the hit.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DocumentSummary {
+    pub id: DocumentId,
+    pub project_id: ProjectId,
+    pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub emoji: Option<String>,
+    pub status_id: i32,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<DocumentTag>,
+    pub created_user: User,
+    pub created: String,
+    pub updated_user: User,
+    pub updated: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub matches: Option<String>,
+}
+
+const MAX_MATCH_LINES: u32 = 5;
+
+impl DocumentSummary {
+    fn new(document: Document, keyword: Option<&Regex>) -> Self {
+        let matches = keyword.map(|re| {
+            let plain = content::normalize_newlines(&document.plain);
+            content::page(&plain, 1, MAX_MATCH_LINES, Some(re)).text
+        });
+        Self {
+            id: document.id,
+            project_id: document.project_id,
+            title: document.title,
+            emoji: document.emoji,
+            status_id: document.status_id,
+            tags: document.tags,
+            created_user: document.created_user,
+            created: document.created.to_rfc3339(),
+            updated_user: document.updated_user,
+            updated: document.updated.to_rfc3339(),
+            matches,
+        }
+    }
+}
+
+fn keyword_regex(keyword: &str) -> Option<Regex> {
+    let words: Vec<_> = keyword.split_whitespace().map(regex::escape).collect();
+    if words.is_empty() {
+        return None;
+    }
+    Some(Regex::new(&format!("(?i){}", words.join("|"))).expect("escaped words form a valid regex"))
 }
 
 /// Slim result of a body write; the caller already has the content it sent.
@@ -171,7 +224,8 @@ pub(crate) async fn list_documents_bridge(
     client: Arc<Mutex<BacklogApiClient>>,
     req: ListDocumentsRequest,
     access_control: &AccessControl,
-) -> Result<ListDocumentsResponse> {
+) -> Result<Vec<DocumentSummary>> {
+    let keyword = req.keyword.as_deref().and_then(keyword_regex);
     let mut builder = ListDocumentsParamsBuilder::default();
     if let Some(ids) = req.project_ids {
         builder.project_ids(ids.into_iter().map(ProjectId::new).collect::<Vec<_>>());
@@ -208,7 +262,10 @@ pub(crate) async fn list_documents_bridge(
             }
         }
     }
-    Ok(documents)
+    Ok(documents
+        .into_iter()
+        .map(|document| DocumentSummary::new(document, keyword.as_ref()))
+        .collect())
 }
 
 pub(crate) async fn get_document_count_bridge(

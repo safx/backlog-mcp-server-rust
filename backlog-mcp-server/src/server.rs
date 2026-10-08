@@ -207,7 +207,7 @@ impl Server {
     }
 
     #[tool(
-        description = "List Backlog documents with optional numeric project_ids, keyword, sort (created/updated), order (asc/desc), offset (default 0), and count (1-100, default 20). Omitted projects search participating projects allowed by BACKLOG_PROJECTS. Returns one page, not a total count."
+        description = "List Backlog documents with optional numeric project_ids, keyword, sort (created/updated), order (asc/desc), offset (default 0), and count (1-100, default 20). Omitted projects search participating projects allowed by BACKLOG_PROJECTS. Returns one page of metadata, not a total count. The body is not included; use document_content_get to read it. With keyword, each document also has 'matches': up to 5 body lines containing the keyword, each prefixed with its line number."
     )]
     async fn document_list_get(&self, request: Parameters<ListDocumentsRequest>) -> McpResult {
         let documents = document::bridge::list_documents_bridge(
