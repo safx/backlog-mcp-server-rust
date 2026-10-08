@@ -131,7 +131,7 @@ The server includes both **read operations** for information gathering and **wri
 **Note**: Tool names follow a `category_resource_action` pattern (e.g., `issue_details_get`, `wiki_update`) to enable category-based filtering with `--allowedTools` (e.g., `claude --allowedTools "mcp__backlog__issue_*"`).
 
 ### Document Tools
--   **`document_list_get`**: List documents with optional numeric `project_ids`, `keyword`, `sort` (`created`/`updated`), `order` (`asc`/`desc`), `offset` (default 0), and `count` (1–100, default 20)
+-   **`document_list_get`**: List documents with optional numeric `project_ids`, `keyword`, `sort` (`created`/`updated`), `order` (`asc`/`desc`), `offset` (default 0), and `count` (1–100, default 20). Returns metadata without the body (`document_content_get` reads it); with `keyword`, each document adds `matches`: up to 5 matching body lines, prefixed with line numbers
 -   **`document_count_get`**: Count documents in one project using required `project_id_or_key`; keyword and tag filters are not supported
 -   **`document_tag_add`**: Add one or more `tag_names` to a `document_id`; returns the API's tag array
 -   **`document_tag_remove`**: Remove named tags from a `document_id`; returns `{"success":true}` after a successful empty API response
