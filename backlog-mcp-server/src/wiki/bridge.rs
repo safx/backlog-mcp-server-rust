@@ -166,5 +166,10 @@ pub(crate) async fn update_wiki(
 
     let wiki_detail = wiki_api.update_wiki(params).await?;
 
-    Ok(serde_json::to_value(wiki_detail)?)
+    // The caller already holds the content it sent; wiki_details_get returns the rest.
+    Ok(serde_json::json!({
+        "wikiId": wiki_detail.id,
+        "name": wiki_detail.name,
+        "updated": wiki_detail.updated,
+    }))
 }

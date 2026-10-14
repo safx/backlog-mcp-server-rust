@@ -25,6 +25,7 @@ backlog-api-client = { path = "../crates/backlog-api-client", features = ["issue
 backlog-project = { path = "../crates/backlog-project" }
 backlog-file = { path = "../crates/backlog-file" }
 backlog-wiki = { path = "../crates/backlog-wiki" }
+backlog-document = { path = "../crates/backlog-document" } # For response types not re-exported by backlog-api-client
 backlog-user = { path = "../crates/backlog-user" }
 backlog-core = { path = "../crates/backlog-core" } # For ProjectIdOrKey parsing and other core types
 backlog-issue = { path = "../crates/backlog-issue" } # For CustomFieldType

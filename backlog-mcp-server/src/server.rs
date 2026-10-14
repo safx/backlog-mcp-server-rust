@@ -9,7 +9,7 @@ use crate::issue::request::{
     GetIssueCommentsRequest, GetIssueSharedFilesRequest, GetRelatedIssuesRequest,
     UpdateIssueRequest,
 };
-use crate::issue::response_transformer::{IssueResponse, RelatedIssueResponse};
+use crate::issue::response_transformer::{IssueResponse, IssueWriteResult, RelatedIssueResponse};
 use crate::{
     document::{
         self,
@@ -68,6 +68,7 @@ use crate::document::request::{
 use crate::access_control::AccessControl;
 #[cfg(feature = "git_writable")]
 use crate::git::request::AddPullRequestCommentRequest;
+use crate::util::json_block;
 use backlog_api_client::client::BacklogApiClient;
 use rmcp::handler::server::router::tool;
 use rmcp::{
@@ -143,9 +144,7 @@ impl Server {
         let repositories =
             git::bridge::get_repository_list(self.client.clone(), request.0, &self.access_control)
                 .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(
-            repositories,
-        )?]))
+        Ok(CallToolResult::success(vec![json_block(repositories)?]))
     }
 
     #[tool(
@@ -158,9 +157,7 @@ impl Server {
         let repository =
             git::bridge::get_repository(self.client.clone(), request.0, &self.access_control)
                 .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(
-            repository,
-        )?]))
+        Ok(CallToolResult::success(vec![json_block(repository)?]))
     }
 
     #[tool(
@@ -173,9 +170,7 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(
-            pull_requests,
-        )?]))
+        Ok(CallToolResult::success(vec![json_block(pull_requests)?]))
     }
 
     #[tool(
@@ -188,9 +183,7 @@ impl Server {
         let pull_request =
             git::bridge::get_pull_request(self.client.clone(), request.0, &self.access_control)
                 .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(
-            pull_request,
-        )?]))
+        Ok(CallToolResult::success(vec![json_block(pull_request)?]))
     }
 
     #[tool(
@@ -201,9 +194,7 @@ impl Server {
             issue::bridge::get_issue_details(self.client.clone(), request.0, &self.access_control)
                 .await?;
         let issue_response = IssueResponse::from(issue);
-        Ok(CallToolResult::success(vec![ContentBlock::json(
-            issue_response,
-        )?]))
+        Ok(CallToolResult::success(vec![json_block(issue_response)?]))
     }
 
     #[tool(
@@ -216,9 +207,7 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(
-            documents,
-        )?]))
+        Ok(CallToolResult::success(vec![json_block(documents)?]))
     }
 
     #[tool(
@@ -231,11 +220,11 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(count)?]))
+        Ok(CallToolResult::success(vec![json_block(count)?]))
     }
 
     #[tool(
-        description = "Get details for a specific Backlog document: title, body as both Markdown ('plain') and ProseMirror JSON ('json'), attachments, tags and metadata. Requires document_id. For long documents, or to read only part of the body, use document_content_get instead."
+        description = "Get details for a specific Backlog document: title, body as Markdown ('plain'), attachments, tags and metadata. Requires document_id. For long documents, or to read only part of the body, use document_content_get instead."
     )]
     async fn document_details_get(
         &self,
@@ -248,7 +237,7 @@ impl Server {
         )
         .await?;
 
-        Ok(CallToolResult::success(vec![ContentBlock::json(document)?]))
+        Ok(CallToolResult::success(vec![json_block(document)?]))
     }
 
     #[tool(
@@ -266,13 +255,13 @@ impl Server {
         .await?;
         let text = std::mem::take(&mut page.text);
         Ok(CallToolResult::success(vec![
-            ContentBlock::json(page)?,
+            json_block(page)?,
             ContentBlock::text(text),
         ]))
     }
 
     #[tool(
-        description = "Get the comments on a Backlog document, including replies. Requires document_id (32-digit hex string). Each comment has its text in 'plain' and ProseMirror JSON (as a string) in 'content'."
+        description = "Get the comments on a Backlog document, including replies. Requires document_id (32-digit hex string). Each comment has its text in 'plain'."
     )]
     async fn document_comment_list_get(
         &self,
@@ -285,7 +274,7 @@ impl Server {
         )
         .await?;
 
-        Ok(CallToolResult::success(vec![ContentBlock::json(comments)?]))
+        Ok(CallToolResult::success(vec![json_block(comments)?]))
     }
 
     #[tool(
@@ -323,7 +312,7 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(
+        Ok(CallToolResult::success(vec![json_block(
             document_tree.active_tree,
         )?]))
     }
@@ -341,9 +330,7 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(
-            milestones,
-        )?]))
+        Ok(CallToolResult::success(vec![json_block(milestones)?]))
     }
 
     #[tool(
@@ -361,22 +348,19 @@ impl Server {
         .await?;
         let issue_responses: Vec<IssueResponse> =
             issues.into_iter().map(IssueResponse::from).collect();
-        Ok(CallToolResult::success(vec![ContentBlock::json(
-            issue_responses,
-        )?]))
+        Ok(CallToolResult::success(vec![json_block(issue_responses)?]))
     }
 
     #[cfg(feature = "issue_writable")]
     #[tool(
-        description = "Update a Backlog issue. Requires issue_id_or_key. Optional: summary, description, status_id, assignee_id, priority_id, due_date, custom fields, etc."
+        description = "Update a Backlog issue. Requires issue_id_or_key. Optional: summary, description, status_id, assignee_id, priority_id, due_date, custom fields, etc. Returns {issueKey, summary, status, updated}; use issue_details_get for the full issue."
     )]
     async fn issue_update(&self, request: Parameters<UpdateIssueRequest>) -> McpResult {
         let updated_issue =
             issue::bridge::update_issue_impl(self.client.clone(), request.0, &self.access_control)
                 .await?;
-        let issue_response = IssueResponse::from(updated_issue);
-        Ok(CallToolResult::success(vec![ContentBlock::json(
-            issue_response,
+        Ok(CallToolResult::success(vec![json_block(
+            IssueWriteResult::from(updated_issue),
         )?]))
     }
 
@@ -388,7 +372,7 @@ impl Server {
         let comment =
             issue::bridge::add_comment_impl(self.client.clone(), request.0, &self.access_control)
                 .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(comment)?]))
+        Ok(CallToolResult::success(vec![json_block(comment)?]))
     }
 
     #[cfg(feature = "issue_writable")]
@@ -402,20 +386,19 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(comment)?]))
+        Ok(CallToolResult::success(vec![json_block(comment)?]))
     }
 
     #[cfg(feature = "issue_writable")]
     #[tool(
-        description = "Create a new issue in a Backlog project. Requires project_id, issue_type_id, and summary. Optional: description, assignee_id, priority_id, due_date, custom fields, etc."
+        description = "Create a new issue in a Backlog project. Requires project_id, issue_type_id, and summary. Optional: description, assignee_id, priority_id, due_date, custom fields, etc. Returns {issueKey, summary, status, updated}; use issue_details_get for the full issue."
     )]
     async fn issue_add(&self, request: Parameters<AddIssueRequest>) -> McpResult {
         let issue =
             issue::bridge::add_issue_impl(self.client.clone(), request.0, &self.access_control)
                 .await?;
-        let issue_response = IssueResponse::from(issue);
-        Ok(CallToolResult::success(vec![ContentBlock::json(
-            issue_response,
+        Ok(CallToolResult::success(vec![json_block(
+            IssueWriteResult::from(issue),
         )?]))
     }
 
@@ -433,7 +416,7 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(comments)?]))
+        Ok(CallToolResult::success(vec![json_block(comments)?]))
     }
 
     #[tool(
@@ -450,9 +433,7 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(
-            attachments,
-        )?]))
+        Ok(CallToolResult::success(vec![json_block(attachments)?]))
     }
 
     #[tool(
@@ -469,9 +450,7 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(
-            shared_files,
-        )?]))
+        Ok(CallToolResult::success(vec![json_block(shared_files)?]))
     }
 
     #[tool(
@@ -488,7 +467,7 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(response)?]))
+        Ok(CallToolResult::success(vec![json_block(response)?]))
     }
 
     #[cfg(feature = "issue_writable")]
@@ -506,7 +485,7 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(
+        Ok(CallToolResult::success(vec![json_block(
             RelatedIssueResponse::from(related),
         )?]))
     }
@@ -526,7 +505,7 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(
+        Ok(CallToolResult::success(vec![json_block(
             RelatedIssueResponse::from(related),
         )?]))
     }
@@ -577,7 +556,7 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(statuses)?]))
+        Ok(CallToolResult::success(vec![json_block(statuses)?]))
     }
 
     #[tool(
@@ -593,9 +572,7 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(
-            issue_types,
-        )?]))
+        Ok(CallToolResult::success(vec![json_block(issue_types)?]))
     }
 
     #[tool(
@@ -607,9 +584,7 @@ impl Server {
     ) -> McpResult {
         let priorities =
             project::bridge::get_priorities_tool(self.client.clone(), request.0).await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(
-            priorities,
-        )?]))
+        Ok(CallToolResult::success(vec![json_block(priorities)?]))
     }
 
     #[tool(
@@ -625,9 +600,7 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(
-            custom_fields,
-        )?]))
+        Ok(CallToolResult::success(vec![json_block(custom_fields)?]))
     }
 
     #[tool(
@@ -643,7 +616,7 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(files)?]))
+        Ok(CallToolResult::success(vec![json_block(files)?]))
     }
 
     #[tool(
@@ -684,9 +657,7 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(
-            attachments,
-        )?]))
+        Ok(CallToolResult::success(vec![json_block(attachments)?]))
     }
 
     #[tool(
@@ -727,7 +698,7 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(comments)?]))
+        Ok(CallToolResult::success(vec![json_block(comments)?]))
     }
 
     #[tool(
@@ -738,7 +709,7 @@ impl Server {
         let detail =
             wiki::bridge::get_wiki_detail(&client, request.0, &self.access_control).await?;
 
-        Ok(CallToolResult::success(vec![ContentBlock::json(detail)?]))
+        Ok(CallToolResult::success(vec![json_block(detail)?]))
     }
 
     #[tool(
@@ -748,7 +719,7 @@ impl Server {
         let client = self.client.lock().await;
         let wikis = wiki::bridge::get_wiki_list(&client, request.0, &self.access_control).await?;
 
-        Ok(CallToolResult::success(vec![ContentBlock::json(wikis)?]))
+        Ok(CallToolResult::success(vec![json_block(wikis)?]))
     }
 
     #[tool(
@@ -762,9 +733,7 @@ impl Server {
         let attachments =
             wiki::bridge::get_wiki_attachment_list(&client, request.0, &self.access_control)
                 .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(
-            attachments,
-        )?]))
+        Ok(CallToolResult::success(vec![json_block(attachments)?]))
     }
 
     #[tool(
@@ -791,15 +760,13 @@ impl Server {
 
     #[cfg(feature = "wiki_writable")]
     #[tool(
-        description = "Update a wiki page. Requires wiki_id. Optional: name (page title), content (markdown), mail_notify (boolean for notifications)."
+        description = "Update a wiki page. Requires wiki_id. Optional: name (page title), content (markdown), mail_notify (boolean for notifications). Returns {wikiId, name, updated}; use wiki_details_get for the full page."
     )]
     async fn wiki_update(&self, request: Parameters<UpdateWikiRequest>) -> McpResult {
         let client = self.client.lock().await;
         let wiki_detail =
             wiki::bridge::update_wiki(&client, request.0, &self.access_control).await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(
-            wiki_detail,
-        )?]))
+        Ok(CallToolResult::success(vec![json_block(wiki_detail)?]))
     }
 
     #[cfg(feature = "git_writable")]
@@ -816,7 +783,7 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(comment)?]))
+        Ok(CallToolResult::success(vec![json_block(comment)?]))
     }
 }
 
@@ -834,7 +801,7 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(tags)?]))
+        Ok(CallToolResult::success(vec![json_block(tags)?]))
     }
 
     #[tool(
@@ -847,13 +814,13 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(
+        Ok(CallToolResult::success(vec![json_block(
             serde_json::json!({"success": true}),
         )?]))
     }
 
     #[tool(
-        description = "Add a new document to a Backlog project. Requires project_id (numeric). Optional: title, content (markdown), emoji, parent_id (for hierarchy), add_last (placement order)."
+        description = "Add a new document to a Backlog project. Requires project_id (numeric). Optional: title, content (markdown), emoji, parent_id (for hierarchy), add_last (placement order). Returns {document_id, title, updated}."
     )]
     async fn document_add(&self, request: Parameters<AddDocumentRequest>) -> McpResult {
         let document = document::bridge::add_document_bridge(
@@ -862,7 +829,7 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(document)?]))
+        Ok(CallToolResult::success(vec![json_block(document)?]))
     }
 
     #[tool(
@@ -875,14 +842,12 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(
-            deleted_document,
-        )?]))
+        Ok(CallToolResult::success(vec![json_block(deleted_document)?]))
     }
 
     #[cfg(feature = "document_writable")]
     #[tool(
-        description = "Update a document's title and/or emoji. Requires document_id (32-digit hex string) and at least one of title or emoji. Omit a field to keep it; pass an empty string (not null) to clear it. The body is not changed; use document_content_update for that."
+        description = "Update a document's title and/or emoji. Requires document_id (32-digit hex string) and at least one of title or emoji. Omit a field to keep it; pass an empty string (not null) to clear it. The body is not changed; use document_content_update for that. Returns {document_id, title, updated}."
     )]
     async fn document_update(&self, request: Parameters<UpdateDocumentRequest>) -> McpResult {
         let document = document::bridge::update_document_bridge(
@@ -891,11 +856,11 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(document)?]))
+        Ok(CallToolResult::success(vec![json_block(document)?]))
     }
 
     #[tool(
-        description = "Replace a document's whole body with Markdown. Requires document_id (32-digit hex string) and content (the full new body). For partial changes to a long document use document_content_edit instead. Response: {document_id, updated, code}; code \"NO_CHANGE\" means the body was identical and nothing was written. HTTP 409 (DOCUMENT_CHANGED) means the document changed concurrently: re-read and retry. Needs the space feature use-document-content-update-api; otherwise HTTP 404."
+        description = "Replace a document's whole body with Markdown. Requires document_id (32-digit hex string) and content (the full new body). For partial changes to a long document use document_content_edit instead. Response: {document_id, title, updated}; code \"NO_CHANGE\" is added when the body was identical and nothing was written. HTTP 409 (DOCUMENT_CHANGED) means the document changed concurrently: re-read and retry. Needs the space feature use-document-content-update-api; otherwise HTTP 404."
     )]
     async fn document_content_update(
         &self,
@@ -907,11 +872,11 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(updated)?]))
+        Ok(CallToolResult::success(vec![json_block(updated)?]))
     }
 
     #[tool(
-        description = "Edit a document's Markdown body by exact string replacement without sending the whole document. The server reads the current body, replaces old_string with new_string, and writes the full body back. old_string must occur exactly once (set replace_all to replace every occurrence); on 0 or several matches nothing is written and the error says how many matched. Copy old_string verbatim from document_content_get output, without the line-number prefix. Response: {document_id, updated, code, replacements}; replacements counts occurrences replaced locally. Backlog re-serializes Markdown into a canonical form, so the stored text can differ slightly from new_string, and code \"NO_CHANGE\" means the result was identical to the current content and nothing was written. There is no version check: a change made elsewhere between the read and the write can be overwritten, and HTTP 409 (DOCUMENT_CHANGED) is a server-side conflict check after which you can simply call again. For an empty body or a full rewrite use document_content_update. Needs the space feature use-document-content-update-api; otherwise HTTP 404."
+        description = "Edit a document's Markdown body by exact string replacement without sending the whole document. The server reads the current body, replaces old_string with new_string, and writes the full body back. old_string must occur exactly once (set replace_all to replace every occurrence); on 0 or several matches nothing is written and the error says how many matched. Copy old_string verbatim from document_content_get output, without the line-number prefix. Response: {document_id, title, updated, replacements}; replacements counts occurrences replaced locally. Backlog re-serializes Markdown into a canonical form, so the stored text can differ slightly from new_string, and code \"NO_CHANGE\" is added when the result was identical to the current content and nothing was written. There is no version check: a change made elsewhere between the read and the write can be overwritten, and HTTP 409 (DOCUMENT_CHANGED) is a server-side conflict check after which you can simply call again. For an empty body or a full rewrite use document_content_update. Needs the space feature use-document-content-update-api; otherwise HTTP 404."
     )]
     async fn document_content_edit(
         &self,
@@ -923,7 +888,7 @@ impl Server {
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![ContentBlock::json(edited)?]))
+        Ok(CallToolResult::success(vec![json_block(edited)?]))
     }
 }
 

@@ -169,6 +169,10 @@ async fn read_tools_call_the_api_and_return_json() {
     let listed = &content(&responses[1])[0];
     assert!(listed.get("json").is_none() && listed.get("plain").is_none());
     assert_eq!(listed["matches"], json!(""));
+    assert_eq!(
+        listed["createdUser"],
+        json!({"id": 1, "userId": "test", "name": "Test"})
+    );
     assert_eq!(content(&responses[2]), json!({"count":11}));
     assert_eq!(responses[3]["error"]["code"], json!(-32602));
 }

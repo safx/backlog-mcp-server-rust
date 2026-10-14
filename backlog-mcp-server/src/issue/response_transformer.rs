@@ -106,6 +106,28 @@ impl From<Issue> for IssueResponse {
     }
 }
 
+/// `issue_add` / `issue_update` result. The caller already holds what it sent, and the full
+/// issue is one `issue_details_get` away.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IssueWriteResult {
+    pub issue_key: String,
+    pub summary: String,
+    pub status: String,
+    pub updated: String,
+}
+
+impl From<Issue> for IssueWriteResult {
+    fn from(issue: Issue) -> Self {
+        Self {
+            issue_key: issue.issue_key.to_string(),
+            summary: issue.summary,
+            status: issue.status.name,
+            updated: issue.updated,
+        }
+    }
+}
+
 /// Related issue with relation type
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
