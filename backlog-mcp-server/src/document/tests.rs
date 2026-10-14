@@ -773,3 +773,123 @@ async fn list_without_keyword_omits_body_and_matches() {
         assert!(json[0].get("matches").is_none());
     }
 }
+
+#[tokio::test]
+async fn details_get_omits_prosemirror_json() {
+    let server = content_server("# Title\nbody", "TEST").await;
+    let detail = bridge::get_document_details(
+        client(&server),
+        GetDocumentDetailsRequest {
+            document_id: ID.into(),
+        },
+        &access(Some(vec!["TEST"])),
+    )
+    .await
+    .unwrap();
+    let value = serde_json::to_value(detail).unwrap();
+    assert!(value.get("json").is_none());
+    assert_eq!(value["plain"], "# Title\nbody");
+    assert_eq!(value["createdUser"]["id"], 1);
+    assert_eq!(value["tags"], json!([{"id": 11, "name": "要確認"}]));
+    assert!(value.get("attachments").is_none());
+    assert_eq!(value["updated"], "2026-01-01T00:00:00+00:00");
+}
+
+#[tokio::test]
+async fn comment_list_omits_prosemirror_content() {
+    let server = content_server("body", "TEST").await;
+    let user = json!({"id": 1, "userId": "test", "name": "Test", "roleType": 1, "lang": "ja",
+        "mailAddress": "test@example.com", "lastLoginTime": null});
+    let reply = json!({"id": "r1", "documentId": ID, "commentId": "c1",
+        "content": "{\"type\":\"doc\"}", "plain": "reply", "createdUserId": 1,
+        "created": "2026-01-02T00:00:00Z", "updatedUserId": 1, "updated": "2026-01-02T00:00:00Z",
+        "createdUser": user});
+    let comment = json!({"id": "c1", "documentId": ID, "statusId": 1,
+        "content": "{\"type\":\"doc\"}", "plain": "hello", "commentType": "comment",
+        "createdUserId": 1, "created": "2026-01-01T00:00:00Z", "updatedUserId": 1,
+        "updated": "2026-01-01T00:00:00Z", "createdUser": user, "replies": [reply]});
+    Mock::given(method("GET"))
+        .and(path(format!("/api/v2/documents/{ID}/comments")))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([comment])))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let comments = bridge::get_document_comments_bridge(
+        client(&server),
+        GetDocumentCommentsRequest {
+            document_id: ID.into(),
+        },
+        &access(Some(vec!["TEST"])),
+    )
+    .await
+    .unwrap();
+    let value = serde_json::to_value(comments).unwrap();
+    assert_eq!(value[0]["plain"], "hello");
+    assert!(value[0].get("content").is_none());
+    assert_eq!(value[0]["createdUser"]["name"], "Test");
+    assert_eq!(value[0]["replies"][0]["plain"], "reply");
+    assert!(value[0]["replies"][0].get("content").is_none());
+}
+
+#[cfg(feature = "document_writable")]
+#[tokio::test]
+async fn add_and_update_return_slim_write_result() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path(format!("/api/v2/documents/{ID}")))
+        .respond_with(ResponseTemplate::new(200).set_body_json(document(1)))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/v2/projects/1"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(project(1, "TEST")))
+        .mount(&server)
+        .await;
+    let mut echoed = write_response(None);
+    echoed["json"] = json!({"type": "doc"});
+    echoed["plain"] = json!("echoed body");
+    Mock::given(method("POST"))
+        .and(path("/api/v2/documents"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(echoed.clone()))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("PATCH"))
+        .and(path(format!("/api/v2/documents/{ID}")))
+        .respond_with(ResponseTemplate::new(200).set_body_json(echoed))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let access = access(Some(vec!["TEST"]));
+    let expected =
+        json!({"document_id": ID, "title": "Doc", "updated": "2024-01-02T00:00:00+00:00"});
+
+    let added = bridge::add_document_bridge(
+        client(&server),
+        AddDocumentRequest {
+            project_id: 1,
+            title: Some("Doc".into()),
+            content: Some("echoed body".into()),
+            emoji: None,
+            parent_id: None,
+            add_last: None,
+        },
+        &access,
+    )
+    .await
+    .unwrap();
+    assert_eq!(serde_json::to_value(added).unwrap(), expected);
+
+    let updated = bridge::update_document_bridge(
+        client(&server),
+        UpdateDocumentRequest {
+            document_id: ID.into(),
+            title: Some("Doc".into()),
+            emoji: None,
+        },
+        &access,
+    )
+    .await
+    .unwrap();
+    assert_eq!(serde_json::to_value(updated).unwrap(), expected);
+}

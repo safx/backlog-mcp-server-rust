@@ -89,6 +89,15 @@ fn test_issue_response_from_issue_without_custom_fields() {
 }
 
 #[test]
+fn issue_write_result_from_issue() {
+    let result = IssueWriteResult::from(create_test_issue());
+    assert_eq!(result.issue_key, "TEST-1");
+    assert_eq!(result.summary, "Test Issue");
+    assert_eq!(result.status, "Open");
+    assert_eq!(result.updated, "2024-01-01T00:00:00Z");
+}
+
+#[test]
 fn test_issue_response_from_issue_with_custom_fields() {
     let mut issue = create_test_issue();
     issue.custom_fields = vec![

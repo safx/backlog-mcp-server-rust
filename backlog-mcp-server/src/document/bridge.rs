@@ -6,15 +6,16 @@ use tokio::sync::Mutex;
 
 use backlog_api_client::client::BacklogApiClient;
 use backlog_api_client::{
-    Document, DocumentDetail, DocumentTag, DownloadAttachmentParams, DownloadedFile,
-    GetDocumentCommentsParams, GetDocumentCommentsResponse, GetDocumentCountParams,
+    Document, DocumentComment, DocumentCommentReply, DocumentDetail, DocumentTag,
+    DownloadAttachmentParams, DownloadedFile, GetDocumentCommentsParams, GetDocumentCountParams,
     GetDocumentCountResponse, GetDocumentParams, GetDocumentTreeParams, GetDocumentTreeResponse,
     ListDocumentsParamsBuilder,
 };
 use backlog_core::{
     ProjectIdOrKey, User,
-    identifier::{DocumentAttachmentId, DocumentId, ProjectId},
+    identifier::{DocumentAttachmentId, DocumentId, ProjectId, UserId},
 };
+use backlog_document::DocumentAttachment;
 
 #[cfg(feature = "document_writable")]
 use super::request::{
@@ -35,11 +36,12 @@ use serde::Serialize;
 
 #[cfg(feature = "document_writable")]
 use backlog_api_client::{
-    AddDocumentParams, AddDocumentResponse, AddDocumentTagParams, AddDocumentTagResponse,
-    DeleteDocumentParams, DeleteDocumentResponse, RemoveDocumentTagParams,
-    UpdateDocumentContentParams, UpdateDocumentContentResponse, UpdateDocumentParams,
-    UpdateDocumentResponse,
+    AddDocumentParams, AddDocumentTagParams, AddDocumentTagResponse, DeleteDocumentParams,
+    DeleteDocumentResponse, RemoveDocumentTagParams, UpdateDocumentContentParams,
+    UpdateDocumentContentResponse, UpdateDocumentParams,
 };
+#[cfg(feature = "document_writable")]
+use backlog_document::DocumentResponse;
 
 fn parameter_error(error: impl std::fmt::Display) -> Error {
     Error::Parameter(error.to_string())
@@ -104,6 +106,114 @@ impl DocumentSummary {
     }
 }
 
+/// `document_details_get` result: `DocumentDetail` without the ProseMirror `json`, which was
+/// 61% of a measured 90,167-character response and is never what the LLM reads.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DocumentDetailResponse {
+    pub id: DocumentId,
+    pub project_id: ProjectId,
+    pub title: String,
+    pub plain: String,
+    pub status_id: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub emoji: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub attachments: Vec<DocumentAttachment>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<DocumentTag>,
+    pub created_user: User,
+    pub created: String,
+    pub updated_user: User,
+    pub updated: String,
+}
+
+impl From<DocumentDetail> for DocumentDetailResponse {
+    fn from(document: DocumentDetail) -> Self {
+        Self {
+            id: document.id,
+            project_id: document.project_id,
+            title: document.title,
+            plain: document.plain,
+            status_id: document.status_id,
+            emoji: document.emoji,
+            attachments: document.attachments,
+            tags: document.tags,
+            created_user: document.created_user,
+            created: document.created.to_rfc3339(),
+            updated_user: document.updated_user,
+            updated: document.updated.to_rfc3339(),
+        }
+    }
+}
+
+/// `document_comment_list_get` row: `DocumentComment` without `content`, the ProseMirror form
+/// of `plain`.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DocumentCommentResponse {
+    pub id: String,
+    pub document_id: DocumentId,
+    pub status_id: i32,
+    pub plain: String,
+    pub comment_type: String,
+    pub created_user_id: UserId,
+    pub created: String,
+    pub updated_user_id: UserId,
+    pub updated: String,
+    pub created_user: User,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub replies: Vec<DocumentCommentReplyResponse>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DocumentCommentReplyResponse {
+    pub id: String,
+    pub document_id: DocumentId,
+    pub comment_id: String,
+    pub plain: String,
+    pub created_user_id: UserId,
+    pub created: String,
+    pub updated_user_id: UserId,
+    pub updated: String,
+    pub created_user: User,
+}
+
+impl From<DocumentComment> for DocumentCommentResponse {
+    fn from(comment: DocumentComment) -> Self {
+        Self {
+            id: comment.id,
+            document_id: comment.document_id,
+            status_id: comment.status_id,
+            plain: comment.plain,
+            comment_type: comment.comment_type,
+            created_user_id: comment.created_user_id,
+            created: comment.created.to_rfc3339(),
+            updated_user_id: comment.updated_user_id,
+            updated: comment.updated.to_rfc3339(),
+            created_user: comment.created_user,
+            replies: comment.replies.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+impl From<DocumentCommentReply> for DocumentCommentReplyResponse {
+    fn from(reply: DocumentCommentReply) -> Self {
+        Self {
+            id: reply.id,
+            document_id: reply.document_id,
+            comment_id: reply.comment_id,
+            plain: reply.plain,
+            created_user_id: reply.created_user_id,
+            created: reply.created.to_rfc3339(),
+            updated_user_id: reply.updated_user_id,
+            updated: reply.updated.to_rfc3339(),
+            created_user: reply.created_user,
+        }
+    }
+}
+
 fn keyword_regex(keyword: &str) -> Option<Regex> {
     let words: Vec<_> = keyword.split_whitespace().map(regex::escape).collect();
     if words.is_empty() {
@@ -112,23 +222,36 @@ fn keyword_regex(keyword: &str) -> Option<Regex> {
     Some(Regex::new(&format!("(?i){}", words.join("|"))).expect("escaped words form a valid regex"))
 }
 
-/// Slim result of a body write; the caller already has the content it sent.
+/// Slim result of a document write; the caller already has the content it sent.
 #[cfg(feature = "document_writable")]
 #[derive(Debug, Serialize)]
 pub(crate) struct ContentWriteResult {
     pub document_id: String,
+    pub title: String,
     pub updated: String,
     /// `"NO_CHANGE"` when the server found the result identical to the current content.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
+}
+
+#[cfg(feature = "document_writable")]
+impl From<DocumentResponse> for ContentWriteResult {
+    fn from(document: DocumentResponse) -> Self {
+        Self {
+            document_id: document.id.to_string(),
+            title: document.title,
+            updated: document.updated.to_rfc3339(),
+            code: None,
+        }
+    }
 }
 
 #[cfg(feature = "document_writable")]
 impl From<UpdateDocumentContentResponse> for ContentWriteResult {
     fn from(response: UpdateDocumentContentResponse) -> Self {
         Self {
-            document_id: response.document.id.to_string(),
-            updated: response.document.updated.to_rfc3339(),
             code: response.code,
+            ..response.document.into()
         }
     }
 }
@@ -335,7 +458,7 @@ pub(crate) async fn get_document_details(
     client: Arc<Mutex<BacklogApiClient>>,
     req: GetDocumentDetailsRequest,
     access_control: &AccessControl,
-) -> Result<DocumentDetail> {
+) -> Result<DocumentDetailResponse> {
     let client_guard = client.lock().await;
     let document_id = DocumentId::from_str(req.document_id.trim())?;
     let params = GetDocumentParams::new(document_id.clone());
@@ -346,14 +469,14 @@ pub(crate) async fn get_document_details(
         .check_project_access_by_id_async(&document.project_id, &client_guard)
         .await?;
 
-    Ok(document)
+    Ok(document.into())
 }
 
 pub(crate) async fn get_document_comments_bridge(
     client: Arc<Mutex<BacklogApiClient>>,
     req: GetDocumentCommentsRequest,
     access_control: &AccessControl,
-) -> Result<GetDocumentCommentsResponse> {
+) -> Result<Vec<DocumentCommentResponse>> {
     let client_guard = client.lock().await;
     let document_id = DocumentId::from_str(req.document_id.trim())?;
 
@@ -367,11 +490,11 @@ pub(crate) async fn get_document_comments_bridge(
         .check_project_access_by_id_async(&document.project_id, &client_guard)
         .await?;
 
-    client_guard
+    let comments = client_guard
         .document()
         .get_document_comments(GetDocumentCommentsParams::new(document_id))
-        .await
-        .map_err(crate::error::Error::from)
+        .await?;
+    Ok(comments.into_iter().map(Into::into).collect())
 }
 
 pub(crate) async fn download_document_attachment_bridge(
@@ -431,7 +554,7 @@ pub(crate) async fn add_document_bridge(
     client: Arc<Mutex<BacklogApiClient>>,
     req: AddDocumentRequest,
     access_control: &AccessControl,
-) -> Result<AddDocumentResponse> {
+) -> Result<ContentWriteResult> {
     let client_guard = client.lock().await;
     let project_id = ProjectId::new(req.project_id);
 
@@ -460,11 +583,7 @@ pub(crate) async fn add_document_bridge(
         params = params.add_last(add_last);
     }
 
-    client_guard
-        .document()
-        .add_document(params)
-        .await
-        .map_err(crate::error::Error::from)
+    Ok(client_guard.document().add_document(params).await?.into())
 }
 
 #[cfg(feature = "document_writable")]
@@ -501,7 +620,7 @@ pub(crate) async fn update_document_bridge(
     client: Arc<Mutex<BacklogApiClient>>,
     req: UpdateDocumentRequest,
     access_control: &AccessControl,
-) -> Result<UpdateDocumentResponse> {
+) -> Result<ContentWriteResult> {
     if req.title.is_none() && req.emoji.is_none() {
         return Err(crate::error::Error::Parameter(
             "Nothing to update. Provide title and/or emoji.".to_string(),
@@ -518,11 +637,11 @@ pub(crate) async fn update_document_bridge(
     if let Some(emoji) = req.emoji {
         params = params.emoji(emoji);
     }
-    client_guard
+    Ok(client_guard
         .document()
         .update_document(params)
-        .await
-        .map_err(crate::error::Error::from)
+        .await?
+        .into())
 }
 
 #[cfg(feature = "document_writable")]
