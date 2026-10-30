@@ -38,4 +38,5 @@ dashmap = "6.1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 
 [dev-dependencies]
+tempfile = { workspace = true }
 wiremock = { workspace = true }

@@ -19,8 +19,8 @@ use backlog_document::DocumentAttachment;
 
 #[cfg(feature = "document_writable")]
 use super::request::{
-    AddDocumentRequest, DeleteDocumentRequest, DocumentTagsRequest, EditDocumentContentRequest,
-    UpdateDocumentContentRequest, UpdateDocumentRequest,
+    AddDocumentAttachmentRequest, AddDocumentRequest, DeleteDocumentRequest, DocumentTagsRequest,
+    EditDocumentContentRequest, UpdateDocumentContentRequest, UpdateDocumentRequest,
 };
 use super::request::{
     DownloadDocumentAttachmentRequest, GetDocumentCommentsRequest, GetDocumentContentRequest,
@@ -36,9 +36,9 @@ use serde::Serialize;
 
 #[cfg(feature = "document_writable")]
 use backlog_api_client::{
-    AddDocumentParams, AddDocumentTagParams, AddDocumentTagResponse, DeleteDocumentParams,
-    DeleteDocumentResponse, RemoveDocumentTagParams, UpdateDocumentContentParams,
-    UpdateDocumentContentResponse, UpdateDocumentParams,
+    AddDocumentAttachmentParams, AddDocumentParams, AddDocumentTagParams, AddDocumentTagResponse,
+    DeleteDocumentParams, DeleteDocumentResponse, RemoveDocumentTagParams,
+    UpdateDocumentContentParams, UpdateDocumentContentResponse, UpdateDocumentParams,
 };
 #[cfg(feature = "document_writable")]
 use backlog_document::DocumentResponse;
@@ -452,6 +452,111 @@ pub(crate) async fn remove_document_tag_bridge(
     let client = client.lock().await;
     check_document_access(&client, &params.document_id, access_control).await?;
     Ok(client.document().remove_document_tag(params).await?)
+}
+
+/// Uploaded attachment plus the Markdown that embeds it as an image via `document_content_*`.
+#[cfg(feature = "document_writable")]
+#[derive(Debug, Serialize)]
+pub(crate) struct AddedDocumentAttachment {
+    pub attachment_id: String,
+    pub name: String,
+    pub size: u64,
+    pub url: String,
+    pub markdown: String,
+}
+
+/// Escapes alt text the way the collaboration service's image tokenizer unescapes it.
+#[cfg(feature = "document_writable")]
+fn markdown_image_alt(name: &str) -> String {
+    name.replace('\\', "\\\\")
+        .replace("\r\n", " ")
+        .replace(['\r', '\n'], " ")
+        .replace(']', "\\]")
+}
+
+/// Upper bound for one upload; the whole file is buffered in memory before sending.
+#[cfg(feature = "document_writable")]
+const MAX_UPLOAD_BYTES: u64 = 50 * 1024 * 1024;
+
+#[cfg(feature = "document_writable")]
+fn uploadable_file(
+    file_path: &str,
+    upload_dirs: &[std::path::PathBuf],
+) -> Result<std::path::PathBuf> {
+    if upload_dirs.is_empty() {
+        return Err(parameter_error(
+            "uploads are disabled: set BACKLOG_UPLOAD_DIRS to the directories files may be read from",
+        ));
+    }
+    let path = std::path::Path::new(file_path);
+    if !path.is_absolute() {
+        return Err(parameter_error(format!(
+            "file_path must be absolute: {file_path}"
+        )));
+    }
+    // The resolved path is uploaded, not the given one: re-reading a symlink after the
+    // directory check would let it be swapped to a file outside the allowed directories.
+    let resolved = path
+        .canonicalize()
+        .map_err(|e| parameter_error(format!("cannot read file_path {file_path}: {e}")))?;
+    if !upload_dirs.iter().any(|dir| resolved.starts_with(dir)) {
+        return Err(parameter_error(format!(
+            "file_path is outside BACKLOG_UPLOAD_DIRS: {file_path}"
+        )));
+    }
+    let metadata = std::fs::metadata(&resolved)
+        .map_err(|e| parameter_error(format!("cannot read file_path {file_path}: {e}")))?;
+    if !metadata.is_file() {
+        return Err(parameter_error(format!(
+            "file_path is not a regular file: {file_path}"
+        )));
+    }
+    if metadata.len() > MAX_UPLOAD_BYTES {
+        return Err(parameter_error(format!(
+            "file_path is {} bytes; the limit is {MAX_UPLOAD_BYTES}",
+            metadata.len()
+        )));
+    }
+    Ok(resolved)
+}
+
+#[cfg(feature = "document_writable")]
+pub(crate) async fn add_document_attachment_bridge(
+    client: Arc<Mutex<BacklogApiClient>>,
+    req: AddDocumentAttachmentRequest,
+    access_control: &AccessControl,
+    upload_dirs: &[std::path::PathBuf],
+) -> Result<AddedDocumentAttachment> {
+    let document_id = DocumentId::from_str(req.document_id.trim()).map_err(parameter_error)?;
+    let file_path = uploadable_file(&req.file_path, upload_dirs)?;
+    let client = client.lock().await;
+    // Unlike tag mutations, the document is always fetched: its project key is part of the URL.
+    let document = client
+        .document()
+        .get_document(GetDocumentParams::new(document_id.clone()))
+        .await?;
+    access_control
+        .check_project_access_by_id_async(&document.project_id, &client)
+        .await?;
+    let project = access_control
+        .project_cache()
+        .get_by_id(&document.project_id, &client)
+        .await?;
+    let attachment = client
+        .document()
+        .add_document_attachment(AddDocumentAttachmentParams::new(document_id, file_path))
+        .await?;
+    let url = format!(
+        "/document/backend/{}/{}/file/{}",
+        project.project_key, attachment.document_id, attachment.id
+    );
+    Ok(AddedDocumentAttachment {
+        markdown: format!("![{}]({url})", markdown_image_alt(&attachment.name)),
+        attachment_id: attachment.id,
+        name: attachment.name,
+        size: attachment.size,
+        url,
+    })
 }
 
 pub(crate) async fn get_document_details(

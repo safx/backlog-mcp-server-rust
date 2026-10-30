@@ -116,9 +116,9 @@ The following tools are grouped by their respective modules:
 
 ### Tool Summary
 
-With the default configuration, you have access to **45 tools** for Backlog automation:
+With the default configuration, you have access to **49 tools** for Backlog automation:
 
-- **Documents** (11 tools): List and count documents, view trees and details, download attachments, create/update/delete documents, update content, add/remove tags
+- **Documents** (15 tools): List and count documents, view trees and details, upload and download attachments, create/update/delete documents, update content, add/remove tags
 - **Git/Pull Requests** (8 tools): Manage repositories, PRs, comments, and attachments
 - **Issues** (15 tools): View, create, update issues, manage comments, attachments, shared files, related issues, and priorities
 - **Projects** (3 tools): Get project status, issue types, and custom field definitions
@@ -138,6 +138,7 @@ The server includes both **read operations** for information gathering and **wri
 -   **`document_details_get`**: Retrieves details for a specific Backlog document
 -   **`document_content_get`**: Read a line range of a document's Markdown body, or only lines matching a regex, with line numbers (for documents too long to read at once)
 -   **`document_attachment_download`**: Download a document attachment
+-   **`document_attachment_add`**: Upload a local file (absolute `file_path` inside `BACKLOG_UPLOAD_DIRS`, at most 50 MiB) to an existing document; returns `{attachment_id, name, size, url, markdown}`. The upload does not appear in the body until the returned `![name](url)` is inserted with `document_content_edit` or `document_content_update`
 -   **`document_comment_list_get`**: Get the comments (with replies) on a document
 -   **`document_tree_get`**: Get the document tree for a specified project
 -   **`document_add`**: Add a new document to a Backlog project
@@ -284,6 +285,7 @@ To run this server, the following environment variables must be set:
 Optional environment variables:
 
 -   `BACKLOG_PROJECTS`: Comma-separated list of allowed project keys (e.g., `MFP,DEMO,TEST`). When set, the server will only allow access to the specified projects. If not set, all projects accessible with the API key are available.
+-   `BACKLOG_UPLOAD_DIRS`: Directories `document_attachment_add` may read files from, separated like `PATH` (`:` on macOS/Linux, `;` on Windows). Paths are resolved, so a symlink inside these directories that points outside them is rejected. If not set, the tool refuses every upload. Files over 50 MiB are rejected.
 -   `BACKLOG_PREFIX`: Custom prefix for tool names (default: `backlog_`). For example, setting `BACKLOG_PREFIX=""` removes the prefix, making tools accessible as `issue_details_get` instead of `backlog_issue_details_get`. Setting `BACKLOG_PREFIX="my_"` changes tools to `my_issue_details_get`.
 
 These environment variables are expected to be passed by the MCP client system when launching the server.

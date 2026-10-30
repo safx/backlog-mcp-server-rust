@@ -6,10 +6,11 @@ use super::{
 
 #[cfg(feature = "writable")]
 use super::{
-    AddDocumentParams, AddDocumentResponse, AddDocumentTagParams, AddDocumentTagResponse,
-    DeleteDocumentParams, DeleteDocumentResponse, RemoveDocumentTagParams,
-    RemoveDocumentTagResponse, UpdateDocumentContentParams, UpdateDocumentContentResponse,
-    UpdateDocumentParams, UpdateDocumentResponse,
+    AddDocumentAttachmentParams, AddDocumentAttachmentResponse, AddDocumentParams,
+    AddDocumentResponse, AddDocumentTagParams, AddDocumentTagResponse, DeleteDocumentParams,
+    DeleteDocumentResponse, RemoveDocumentTagParams, RemoveDocumentTagResponse,
+    UpdateDocumentContentParams, UpdateDocumentContentResponse, UpdateDocumentParams,
+    UpdateDocumentResponse,
 };
 use crate::models::DocumentDetail;
 use backlog_api_core::Result;
@@ -105,6 +106,19 @@ impl DocumentApi {
     #[cfg(feature = "writable")]
     pub async fn add_document(&self, params: AddDocumentParams) -> Result<AddDocumentResponse> {
         self.0.execute(params).await
+    }
+
+    /// Upload a file as an attachment of an existing document
+    ///
+    /// Corresponds to `POST /api/v2/documents/:documentId/attachments`.
+    /// Not listed on the public developer site; the upload alone does not place
+    /// the file in the body, so reference it with `update_document_content`.
+    #[cfg(feature = "writable")]
+    pub async fn add_document_attachment(
+        &self,
+        params: AddDocumentAttachmentParams,
+    ) -> Result<AddDocumentAttachmentResponse> {
+        self.0.upload_file(params).await
     }
 
     /// Delete document

@@ -56,6 +56,17 @@ pub enum DocumentCommands {
         json: bool,
     },
     #[cfg(feature = "document_writable")]
+    /// Upload a local file as an attachment of an existing document
+    AttachmentAdd {
+        #[clap(name = "DOCUMENT_ID")]
+        document_id: String,
+        /// File to upload (sent under its own file name)
+        #[clap(short, long)]
+        file: PathBuf,
+        #[clap(long)]
+        json: bool,
+    },
+    #[cfg(feature = "document_writable")]
     /// Remove tags from a document
     TagRemove {
         #[clap(name = "DOCUMENT_ID")]
