@@ -410,8 +410,8 @@ The `blg` CLI currently supports the following commands:
 ### Document Commands
 
 Document commands are included in the default build. A build with only document read commands uses
-`cargo build -p blg --no-default-features --features document`; add `document_writable` for tag changes
-and document creation/deletion.
+`cargo build -p blg --no-default-features --features document`; add `document_writable` for tag changes,
+document creation/update/deletion, content updates and attachment uploads.
 
 ```sh
 # One project (numeric ID), multiple projects, or all participating projects
@@ -425,6 +425,9 @@ blg document count --project-id MYPROJECT --json
 # Repeat --tag-name; commas are part of a name, not separators
 blg document tag-add 01939983409c79d5a06a49859789e38f --tag-name '設計,仕様' --tag-name 要確認 --json
 blg document tag-remove 01939983409c79d5a06a49859789e38f --tag-name 要確認 --json
+
+# Upload a file to an existing document; reference it in the body with update-content afterwards
+blg document attachment-add 01939983409c79d5a06a49859789e38f --file diagram.png --json
 ```
 
 - `document list` accepts numeric IDs only. Omitting `--project-id` searches all participating projects.
@@ -434,7 +437,7 @@ blg document tag-remove 01939983409c79d5a06a49859789e38f --tag-name 要確認 --
 - `document tag-add` and `document tag-remove` require `document_writable`, a document ID and at least one
   `--tag-name`. Empty or whitespace-only names are rejected; other names are sent without normalization.
 - With `--json`, stdout contains only JSON: a document array, `{"count":N}`, the API's tag array, or
-  `{"success":true}` for removal. List JSON now includes `json` and `attachments`; `json` preserves the API representation.
+  `{"success":true}` for removal, or the uploaded attachment record for `attachment-add`. List JSON now includes `json` and `attachments`; `json` preserves the API representation.
 - Existing `document get`, `tree`, `download`, `add`, and `delete` commands remain available with their existing features.
 
 ### Wiki Commands

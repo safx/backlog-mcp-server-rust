@@ -341,6 +341,7 @@ pub use get_issues::{GetIssuesParams, GetIssuesParamsBuilder};
 - Update API.md counts after adding endpoints
 
 ## Recent Updates
+- **Document attachment upload**: `POST /api/v2/documents/:documentId/attachments` (multipart `file`, not on the public developer site) is in the library, CLI (`document attachment-add`) and MCP (`document_attachment_add`). Attachments need an existing document and only show up once the body references them, so the flow is add → upload → content edit; the MCP tool returns `![name](/document/backend/{projectKey}/{documentId}/file/{id})`, the image syntax the collaboration service parses. The response `id` is a string, unlike `DocumentAttachment.id`. The MCP tool reads only files whose resolved path is under `BACKLOG_UPLOAD_DIRS` (unset = uploads refused) and at most 50 MiB, and uploads the resolved path so a symlink cannot be swapped after the check; the CLI has no such restriction because its user names the file.
 - **Slim MCP responses**: `document_details_get` and `document_comment_list_get` omit ProseMirror (`json` / `content`); `document_add`, `document_update`, `issue_add`, `issue_update` and `wiki_update` return a few identifying fields instead of echoing the entity; every tool result goes through `util::json_block`, which reduces embedded users to `{id, userId, name}` (`user_list_get` excepted).
 - **Large document editing (MCP)**: `document_content_get` pages or regex-filters a document's Markdown body with line numbers (text block capped at 50,000 bytes, `next_line` for paging, `truncated_line` for a single oversized line). `document_content_edit` does a server-side exact-match `old_string`/`new_string` replacement and PATCHes the full body, so the LLM never holds the whole document. Write responses are slim (`{document_id, title, updated}` plus `code` on NO_CHANGE); pure text helpers live in `backlog-mcp-server/src/document/content.rs`.
 - **Document APIs**: List/count and add/remove tags are available in CLI and MCP. List accepts numeric project IDs, count accepts ID or key. Tag operations require `document_writable`; DELETE tags uses `execute_no_content()`.
@@ -365,9 +366,10 @@ pub use get_issues::{GetIssuesParams, GetIssuesParamsBuilder};
 - Domain modules: `issue/`, `git/`, `document/`, `project/`, `file/`, `user/`, `wiki/`
 - Each module has `request.rs` and `bridge.rs`
 - Project access control via `BACKLOG_PROJECTS` environment variable
+- Local file reads for uploads are confined to `BACKLOG_UPLOAD_DIRS`
 - Unified file handling with intelligent format detection
 - Available tools follow `category_resource_action` naming pattern (e.g., `issue_details_get`, `wiki_update`)
-- 48 tools available covering read and write operations across all domains
+- 49 tools available covering read and write operations across all domains
 
 ## Release Process
 

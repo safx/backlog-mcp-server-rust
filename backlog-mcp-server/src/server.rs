@@ -61,8 +61,8 @@ use crate::wiki::request::UpdateWikiRequest;
 
 #[cfg(feature = "document_writable")]
 use crate::document::request::{
-    AddDocumentRequest, DeleteDocumentRequest, DocumentTagsRequest, EditDocumentContentRequest,
-    UpdateDocumentContentRequest, UpdateDocumentRequest,
+    AddDocumentAttachmentRequest, AddDocumentRequest, DeleteDocumentRequest, DocumentTagsRequest,
+    EditDocumentContentRequest, UpdateDocumentContentRequest, UpdateDocumentRequest,
 };
 
 use crate::access_control::AccessControl;
@@ -85,6 +85,8 @@ use tokio::sync::Mutex;
 pub struct Server {
     client: Arc<Mutex<BacklogApiClient>>,
     access_control: AccessControl,
+    #[cfg(feature = "document_writable")]
+    upload_dirs: Arc<Vec<std::path::PathBuf>>,
     pub tool_router: ToolRouter<Self>,
 }
 
@@ -103,10 +105,26 @@ impl Server {
 
         let client = BacklogApiClient::new(&base_url)?.with_api_key(api_key);
         let access_control = AccessControl::new()?;
+        // Canonicalized once so per-call checks compare resolved paths; unset means uploads are refused.
+        #[cfg(feature = "document_writable")]
+        let upload_dirs = env::var_os("BACKLOG_UPLOAD_DIRS")
+            .map(|value| {
+                env::split_paths(&value)
+                    .filter(|dir| !dir.as_os_str().is_empty())
+                    .map(|dir| {
+                        dir.canonicalize()
+                            .map_err(|e| format!("BACKLOG_UPLOAD_DIRS {}: {e}", dir.display()))
+                    })
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .transpose()?
+            .unwrap_or_default();
 
         Ok(Self {
             client: Arc::new(Mutex::new(client)),
             access_control,
+            #[cfg(feature = "document_writable")]
+            upload_dirs: Arc::new(upload_dirs),
             tool_router: Self::create_tool_router(&prefix),
         })
     }
@@ -817,6 +835,23 @@ impl Server {
         Ok(CallToolResult::success(vec![json_block(
             serde_json::json!({"success": true}),
         )?]))
+    }
+
+    #[tool(
+        description = "Upload a local file as an attachment of an existing document. Requires document_id (32-digit hex string) and file_path (absolute path of a regular file of at most 50 MiB inside the directories listed in the server's BACKLOG_UPLOAD_DIRS; uploads are refused when it is unset, and a symlink uploads under its target's name). The upload alone does not show the file in the body: insert the returned markdown (an image reference `![name](url)`) with document_content_edit or document_content_update. So to add an image to a new document: document_add, then this tool, then edit the content. Returns {attachment_id, name, size, url, markdown}. Project access is checked before uploading."
+    )]
+    async fn document_attachment_add(
+        &self,
+        request: Parameters<AddDocumentAttachmentRequest>,
+    ) -> McpResult {
+        let attachment = document::bridge::add_document_attachment_bridge(
+            self.client.clone(),
+            request.0,
+            &self.access_control,
+            &self.upload_dirs,
+        )
+        .await?;
+        Ok(CallToolResult::success(vec![json_block(attachment)?]))
     }
 
     #[tool(

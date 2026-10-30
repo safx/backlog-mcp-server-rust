@@ -893,3 +893,138 @@ async fn add_and_update_return_slim_write_result() {
     .unwrap();
     assert_eq!(serde_json::to_value(updated).unwrap(), expected);
 }
+
+#[cfg(feature = "document_writable")]
+fn attachment_record(name: &str) -> Value {
+    json!({"id":"586","documentId":ID,"name":name,"size":3,"createdUserId":1,
+        "created":"2026-10-30T01:00:00Z","updatedUserId":1,"updated":"2026-10-30T01:00:00Z"})
+}
+
+#[cfg(feature = "document_writable")]
+#[tokio::test]
+async fn attachment_add_returns_image_markdown_under_the_document_project() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path(format!("/api/v2/documents/{ID}")))
+        .respond_with(ResponseTemplate::new(200).set_body_json(document(1)))
+        .expect(1)
+        .mount(&server)
+        .await;
+    project_response(&server, "1", 1, "PRJ").await;
+    Mock::given(method("POST"))
+        .and(path(format!("/api/v2/documents/{ID}/attachments")))
+        .respond_with(ResponseTemplate::new(200).set_body_json(attachment_record("a]b\\c.png")))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("a]b\\c.png");
+    std::fs::write(&file, b"png").unwrap();
+
+    let added = bridge::add_document_attachment_bridge(
+        client(&server),
+        AddDocumentAttachmentRequest {
+            document_id: format!(" {ID} "),
+            file_path: file.to_string_lossy().into_owned(),
+        },
+        &access(None),
+        &[dir.path().canonicalize().unwrap()],
+    )
+    .await
+    .unwrap();
+
+    let url = format!("/document/backend/PRJ/{ID}/file/586");
+    assert_eq!(
+        serde_json::to_value(&added).unwrap(),
+        json!({"attachment_id":"586","name":"a]b\\c.png","size":3,"url":url,
+            "markdown":format!("![a\\]b\\\\c.png]({url})")})
+    );
+}
+
+#[cfg(feature = "document_writable")]
+#[tokio::test]
+async fn attachment_add_uploads_only_after_detail_and_access_check_succeed() {
+    for (detail_status, allowed) in [(200, true), (200, false), (404, false)] {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path(format!("/api/v2/documents/{ID}")))
+            .respond_with(ResponseTemplate::new(detail_status).set_body_json(document(1)))
+            .expect(1)
+            .mount(&server)
+            .await;
+        if detail_status == 200 {
+            project_response(&server, "1", 1, if allowed { "TEST" } else { "OTHER" }).await;
+        }
+        Mock::given(method("POST"))
+            .and(path(format!("/api/v2/documents/{ID}/attachments")))
+            .respond_with(ResponseTemplate::new(200).set_body_json(attachment_record("f.txt")))
+            .expect(if allowed { 1 } else { 0 })
+            .mount(&server)
+            .await;
+        let file = tempfile::NamedTempFile::new().unwrap();
+
+        let result = bridge::add_document_attachment_bridge(
+            client(&server),
+            AddDocumentAttachmentRequest {
+                document_id: ID.into(),
+                file_path: file.path().to_string_lossy().into_owned(),
+            },
+            &access(Some(vec!["TEST"])),
+            &[file.path().parent().unwrap().canonicalize().unwrap()],
+        )
+        .await;
+
+        assert_eq!(result.is_ok(), allowed);
+    }
+}
+
+#[cfg(feature = "document_writable")]
+#[tokio::test]
+async fn attachment_add_rejects_unusable_input_before_any_request() {
+    let server = MockServer::start().await;
+    let dir = tempfile::tempdir().unwrap();
+    let allowed = dir.path().join("allowed");
+    std::fs::create_dir(&allowed).unwrap();
+    let allowed_dirs = [allowed.canonicalize().unwrap()];
+    let file = allowed.join("f.txt");
+    std::fs::write(&file, b"x").unwrap();
+    let outside = dir.path().join("secret.txt");
+    std::fs::write(&outside, b"x").unwrap();
+    let link = allowed.join("link.txt");
+    std::os::unix::fs::symlink(&outside, &link).unwrap();
+    let oversized = allowed.join("big.bin");
+    std::fs::File::create(&oversized)
+        .unwrap()
+        .set_len(50 * 1024 * 1024 + 1)
+        .unwrap();
+    let path = |p: &std::path::Path| p.to_string_lossy().into_owned();
+    let cases: [(&str, String, &[std::path::PathBuf]); 9] = [
+        ("invalid", path(&file), &allowed_dirs),
+        (ID, path(&file), &[]),
+        (ID, "relative/f.txt".into(), &allowed_dirs),
+        (ID, path(&allowed.join("absent.txt")), &allowed_dirs),
+        (ID, path(&allowed), &allowed_dirs),
+        (ID, path(&outside), &allowed_dirs),
+        (ID, path(&link), &allowed_dirs),
+        (ID, path(&oversized), &allowed_dirs),
+        // Not trimmed: "f.txt " is absent even though "f.txt" exists.
+        (ID, format!("{} ", path(&file)), &allowed_dirs),
+    ];
+    for (document_id, file_path, upload_dirs) in cases {
+        let result = bridge::add_document_attachment_bridge(
+            client(&server),
+            AddDocumentAttachmentRequest {
+                document_id: document_id.into(),
+                file_path: file_path.clone(),
+            },
+            &access(None),
+            upload_dirs,
+        )
+        .await;
+        assert!(
+            matches!(result, Err(crate::error::Error::Parameter(_))),
+            "{file_path}: {result:?}"
+        );
+    }
+    assert!(server.received_requests().await.unwrap().is_empty());
+}

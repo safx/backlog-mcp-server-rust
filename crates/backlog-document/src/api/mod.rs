@@ -14,6 +14,8 @@ mod list_documents;
 #[cfg(feature = "writable")]
 mod add_document;
 #[cfg(feature = "writable")]
+mod add_document_attachment;
+#[cfg(feature = "writable")]
 mod add_document_tag;
 #[cfg(feature = "writable")]
 mod delete_document;
@@ -39,6 +41,8 @@ pub use list_documents::{
 
 #[cfg(feature = "writable")]
 pub use add_document::{AddDocumentParams, AddDocumentResponse};
+#[cfg(feature = "writable")]
+pub use add_document_attachment::{AddDocumentAttachmentParams, AddDocumentAttachmentResponse};
 #[cfg(feature = "writable")]
 pub use add_document_tag::{AddDocumentTagParams, AddDocumentTagResponse};
 #[cfg(feature = "writable")]

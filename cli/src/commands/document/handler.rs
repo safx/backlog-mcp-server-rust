@@ -21,6 +21,12 @@ pub async fn execute(client: &BacklogApiClient, args: DocumentArgs) -> CliResult
             json,
         } => subcommands::tags::add(client, document_id, tag_names, json).await?,
         #[cfg(feature = "document_writable")]
+        DocumentCommands::AttachmentAdd {
+            document_id,
+            file,
+            json,
+        } => subcommands::attachments::add(client, document_id, file, json).await?,
+        #[cfg(feature = "document_writable")]
         DocumentCommands::TagRemove {
             document_id,
             tag_names,

@@ -20,6 +20,7 @@ reqwest = { workspace = true, features = ["json"] }
 [dev-dependencies]
 client = { path = "../client", features = ["test-utils"] }
 wiremock = { workspace = true }
+tempfile = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 
 [features]

@@ -1,8 +1,8 @@
 # Backlog API Implementation Status
 
 ## Summary
-- Total APIs listed: 161
-- Implemented: 154 (96%)
+- Total APIs listed: 162
+- Implemented: 155 (96%)
 - Not implemented: 7 (4%)
 
 ### Spaces
@@ -199,6 +199,7 @@
 - ✅ RemoveDocumentTag: Removes named tags from a document (204 No Content): DELETE /api/v2/documents/:documentId/tags
 - ✅ GetDocumentTree: Retrieves the document tree: GET /api/v2/documents/tree
 - ✅ GetDocument: Returns information about document page: GET /api/v2/documents/:documentId
+- ✅ AddDocumentAttachment: Uploads a file as an attachment of an existing document (multipart `file`; not on the public developer site): POST /api/v2/documents/:documentId/attachments
 - ✅ DownloadDocumentAttachment: Downloads document attachments: GET /api/v2/documents/:documentId/attachments/:attachmentId
 - ✅ GetDocumentComments: Returns list of comments on document page: GET /api/v2/documents/:documentId/comments
 - ✅ UpdateDocument: Updates document title and emoji: PATCH /api/v2/documents/:documentId

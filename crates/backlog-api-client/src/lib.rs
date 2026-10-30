@@ -37,10 +37,11 @@ pub use backlog_document::{
 
 #[cfg(all(feature = "document", feature = "document_writable"))]
 pub use backlog_document::{
-    AddDocumentParams, AddDocumentResponse, AddDocumentTagParams, AddDocumentTagResponse,
-    DeleteDocumentParams, DeleteDocumentResponse, RemoveDocumentTagParams,
-    RemoveDocumentTagResponse, UpdateDocumentContentParams, UpdateDocumentContentResponse,
-    UpdateDocumentParams, UpdateDocumentResponse,
+    AddDocumentAttachmentParams, AddDocumentAttachmentResponse, AddDocumentParams,
+    AddDocumentResponse, AddDocumentTagParams, AddDocumentTagResponse, DeleteDocumentParams,
+    DeleteDocumentResponse, RemoveDocumentTagParams, RemoveDocumentTagResponse,
+    UpdateDocumentContentParams, UpdateDocumentContentResponse, UpdateDocumentParams,
+    UpdateDocumentResponse,
 };
 
 // File module (from backlog_file)

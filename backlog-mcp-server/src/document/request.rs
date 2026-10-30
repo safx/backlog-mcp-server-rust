@@ -32,6 +32,16 @@ pub(crate) struct DocumentTagsRequest {
     pub tag_names: Vec<String>,
 }
 
+#[cfg(feature = "document_writable")]
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(crate) struct AddDocumentAttachmentRequest {
+    /// Document ID (32 lowercase hexadecimal characters). The document must already exist.
+    pub document_id: String,
+    /// Absolute path of a regular file on the machine running this MCP server.
+    /// The file is uploaded under its own file name.
+    pub file_path: String,
+}
+
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 pub(crate) struct GetDocumentDetailsRequest {
     #[schemars(description = "The document id to retrieve details for. 
