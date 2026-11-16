@@ -130,6 +130,17 @@ The server includes both **read operations** for information gathering and **wri
 
 **Note**: Tool names follow a `category_resource_action` pattern (e.g., `issue_details_get`, `wiki_update`) to enable category-based filtering with `--allowedTools` (e.g., `claude --allowedTools "mcp__backlog__issue_*"`).
 
+### Tool Annotations and Errors
+
+Every tool declares MCP tool annotations so clients can decide what needs confirmation:
+
+- `*_get` and `*_download` tools set `readOnlyHint: true`
+- Additive writes (`issue_add`, `issue_comment_add`, `issue_related_issue_add`, `git_pr_comment_add`, `document_add`, `document_tag_add`, `document_attachment_add`) set `destructiveHint: false`
+- Writes that overwrite or delete (`issue_update`, `issue_comment_update`, `issue_related_issue_remove`, `wiki_update`, `document_update`, `document_content_update`, `document_content_edit`, `document_tag_remove`, `document_delete`) set `destructiveHint: true`
+- `idempotentHint: true` is set only where repeating the call changes nothing more (`issue_update`, `issue_comment_update`, `issue_related_issue_add`, `document_update`, `document_content_update`)
+
+A failure inside a tool (a Backlog API error such as HTTP 404 or 409, a project outside `BACKLOG_PROJECTS`, an invalid argument value) is returned as a tool result with `isError: true` and the error message as text, so the model can read it and retry. Only protocol failures, such as calling an unknown tool name, are JSON-RPC errors (`-32602`).
+
 ### Document Tools
 -   **`document_list_get`**: List documents with optional numeric `project_ids`, `keyword`, `sort` (`created`/`updated`), `order` (`asc`/`desc`), `offset` (default 0), and `count` (1–100, default 20). Returns metadata without the body (`document_content_get` reads it); with `keyword`, each document adds `matches`: up to 5 matching body lines, prefixed with line numbers
 -   **`document_count_get`**: Count documents in one project using required `project_id_or_key`; keyword and tag filters are not supported
@@ -155,9 +166,9 @@ When project restrictions are enabled, tag operations fetch document details and
 before changing tags. Without restrictions, they call the tag API directly.
 The client requires at least one nonblank tag name and preserves names, including spaces and commas.
 
-List responses include `json` and `attachments` alongside metadata and tags. `json` retains the API's
-representation (including a JSON-encoded string). List results are one page; `document_count_get`
-returns a project count, not a keyword-search total.
+`document_list_get` returns metadata and tags only; the body (`plain` / `json`) and `attachments` are
+omitted, and `document_details_get` or `document_content_get` reads them. List results are one page;
+`document_count_get` returns a project count, not a keyword-search total.
 
 For Rust library users, `Document` now has `json` and `attachments` fields. Older JSON without those
 fields still deserializes, but code constructing `Document` with a struct literal must supply the new fields.
@@ -241,7 +252,7 @@ cargo build --package mcp-backlog-server
 The MCP server supports multiple feature flags to enable different write operations:
 
 -   **`issue_writable`** (enabled by default)
-    -   Enables: `issue_update`, `issue_comment_update`, `issue_add`, and `issue_comment_add` tools
+    -   Enables: `issue_update`, `issue_comment_update`, `issue_add`, `issue_comment_add`, `issue_related_issue_add`, and `issue_related_issue_remove` tools
     -   Allows AI agents to create issues, modify issue content, and manage comments
 
 -   **`git_writable`** (enabled by default)
@@ -253,27 +264,22 @@ The MCP server supports multiple feature flags to enable different write operati
     -   Allows AI agents to update wiki page content, names, and notification settings
 
 -   **`document_writable`** (enabled by default)
-    -   Enables: `document_add`, `document_delete`, `document_update`, `document_content_update`, `document_content_edit`, `document_tag_add`, and `document_tag_remove`
-    -   Allows AI agents to create/update/delete documents and add/remove tags; list/count remain available when disabled
+    -   Enables: `document_add`, `document_delete`, `document_update`, `document_content_update`, `document_content_edit`, `document_tag_add`, `document_tag_remove`, and `document_attachment_add`
+    -   Allows AI agents to create/update/delete documents, upload attachments, and add/remove tags; list/count remain available when disabled
 
 ### Build Configuration
 
 ```bash
-# Intended full read-only mode (see the existing build limitation below)
+# Read-only mode: only *_get and *_download tools
 cargo build --package mcp-backlog-server --no-default-features
 
 # Disable document writes while retaining the other writable tools
 cargo build --package mcp-backlog-server --no-default-features --features "issue_writable,git_writable,wiki_writable"
 
-# Selective features
-cargo build --package mcp-backlog-server --features issue_writable
-cargo build --package mcp-backlog-server --features "issue_writable,git_writable"
-cargo build --package mcp-backlog-server --features "issue_writable,git_writable,wiki_writable,document_writable"
+# Selective features (default features are all four, so pick a subset with --no-default-features)
+cargo build --package mcp-backlog-server --no-default-features --features issue_writable
+cargo build --package mcp-backlog-server --no-default-features --features "issue_writable,git_writable"
 ```
-
-The full `--no-default-features` build currently has existing errors in issue writable imports
-and non-document tool registration. The document-write-disabled configuration above is tested;
-it still enables write operations for issues, Git, and wikis.
 
 ## Configuration
 

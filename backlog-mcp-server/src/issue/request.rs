@@ -1,6 +1,9 @@
+#[cfg(feature = "issue_writable")]
 use backlog_api_client::{
-    AddCommentParams, AddCommentParamsBuilder, ApiError, CommentOrder, GetCommentListParams,
-    GetCommentListParamsBuilder, IssueIdOrKey, UpdateIssueParams, UpdateIssueParamsBuilder,
+    AddCommentParams, AddCommentParamsBuilder, UpdateIssueParams, UpdateIssueParamsBuilder,
+};
+use backlog_api_client::{
+    ApiError, CommentOrder, GetCommentListParams, GetCommentListParamsBuilder, IssueIdOrKey,
 };
 use rmcp::schemars;
 use std::str::FromStr;
@@ -31,6 +34,7 @@ pub(crate) struct GetIssuesByMilestoneNameRequest {
     pub milestone_name: String,
 }
 
+#[cfg(feature = "issue_writable")]
 #[derive(Debug, Clone, serde::Deserialize, schemars::JsonSchema)]
 pub(crate) struct UpdateIssueRequest {
     #[schemars(
@@ -51,6 +55,7 @@ pub(crate) struct UpdateIssueRequest {
     pub custom_fields: Option<std::collections::HashMap<String, serde_json::Value>>,
 }
 
+#[cfg(feature = "issue_writable")]
 impl TryFrom<UpdateIssueRequest> for UpdateIssueParams {
     type Error = ApiError;
     fn try_from(req: UpdateIssueRequest) -> Result<Self, Self::Error> {
@@ -133,6 +138,7 @@ impl TryFrom<GetIssueCommentsRequest> for GetCommentListParams {
     }
 }
 
+#[cfg(feature = "issue_writable")]
 #[derive(Debug, Clone, serde::Deserialize, schemars::JsonSchema)]
 pub(crate) struct AddCommentRequest {
     #[schemars(
@@ -147,6 +153,7 @@ pub(crate) struct AddCommentRequest {
     pub attachment_ids: Option<Vec<u32>>,
 }
 
+#[cfg(feature = "issue_writable")]
 impl TryFrom<AddCommentRequest> for AddCommentParams {
     type Error = ApiError;
     fn try_from(req: AddCommentRequest) -> Result<Self, Self::Error> {
