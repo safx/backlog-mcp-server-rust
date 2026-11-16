@@ -326,7 +326,7 @@ pub use get_issues::{GetIssuesParams, GetIssuesParamsBuilder};
 ### Error Handling
 - Use `ApiError` from `backlog-api-core`
 - Domain-specific errors wrap core types
-- MCP server converts to `rmcp::ErrorData`
+- MCP server converts to `rmcp::ErrorData`; `Server::call_tool` then returns any failure inside a known tool as an `isError: true` result, keeping JSON-RPC errors for protocol failures such as an unknown tool name
 
 ### Type Safety
 - Use strongly-typed identifiers (`ProjectId`, `IssueKey`, etc.)
@@ -341,11 +341,12 @@ pub use get_issues::{GetIssuesParams, GetIssuesParamsBuilder};
 - Update API.md counts after adding endpoints
 
 ## Recent Updates
+- **MCP 2026-07-28 alignment**: rmcp 3.8 handles the protocol layer (`server/discover`, `resultType`, cache hints). The server reports its own `serverInfo` (rmcp's `Implementation::from_build_env()` would report rmcp itself), returns tool failures as `isError` results, and annotates every tool (`readOnlyHint` for `*_get` / `*_download`, `destructiveHint` / `idempotentHint` for writes).
 - **Document attachment upload**: `POST /api/v2/documents/:documentId/attachments` (multipart `file`, not on the public developer site) is in the library, CLI (`document attachment-add`) and MCP (`document_attachment_add`). Attachments need an existing document and only show up once the body references them, so the flow is add → upload → content edit; the MCP tool returns `![name](/document/backend/{projectKey}/{documentId}/file/{id})`, the image syntax the collaboration service parses. The response `id` is a string, unlike `DocumentAttachment.id`. The MCP tool reads only files whose resolved path is under `BACKLOG_UPLOAD_DIRS` (unset = uploads refused) and at most 50 MiB, and uploads the resolved path so a symlink cannot be swapped after the check; the CLI has no such restriction because its user names the file.
 - **Slim MCP responses**: `document_details_get` and `document_comment_list_get` omit ProseMirror (`json` / `content`); `document_add`, `document_update`, `issue_add`, `issue_update` and `wiki_update` return a few identifying fields instead of echoing the entity; every tool result goes through `util::json_block`, which reduces embedded users to `{id, userId, name}` (`user_list_get` excepted).
 - **Large document editing (MCP)**: `document_content_get` pages or regex-filters a document's Markdown body with line numbers (text block capped at 50,000 bytes, `next_line` for paging, `truncated_line` for a single oversized line). `document_content_edit` does a server-side exact-match `old_string`/`new_string` replacement and PATCHes the full body, so the LLM never holds the whole document. Write responses are slim (`{document_id, title, updated}` plus `code` on NO_CHANGE); pure text helpers live in `backlog-mcp-server/src/document/content.rs`.
 - **Document APIs**: List/count and add/remove tags are available in CLI and MCP. List accepts numeric project IDs, count accepts ID or key. Tag operations require `document_writable`; DELETE tags uses `execute_no_content()`.
-- **Document MCP routing**: Writable document tools live in a separate feature-gated tool router because the router macro collects methods before method-level cfg attributes are removed. List scopes queries to `BACKLOG_PROJECTS` before pagination; tag mutations check document ownership first.
+- **MCP writable routing**: Writable tools of each domain (`issue_writable`, `wiki_writable`, `git_writable`, `document_writable`) live in their own feature-gated tool router because the router macro collects methods before method-level cfg attributes are removed; `--no-default-features` builds a read-only server. List scopes queries to `BACKLOG_PROJECTS` before pagination; tag mutations check document ownership first.
 - **OAuth Support**: Added OAuth 2.0 authentication flow and webhook management APIs  
 - **New Domain Modules**: Added support for Team, Star, Rate Limit, Watching, and Webhook APIs
 - **Layered Architecture Refactoring**: Completed migration to clean dependency structure (see LAYERED_ARCHITECTURE_REFACTORING_PLAN.md)
@@ -370,6 +371,7 @@ pub use get_issues::{GetIssuesParams, GetIssuesParamsBuilder};
 - Unified file handling with intelligent format detection
 - Available tools follow `category_resource_action` naming pattern (e.g., `issue_details_get`, `wiki_update`)
 - 49 tools available covering read and write operations across all domains
+- New writable tools go in the domain's feature-gated `#[tool_router(router = <feature>_tool_router)]` impl, not the main router, and need `annotations(...)`
 
 ## Release Process
 

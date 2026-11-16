@@ -1,12 +1,12 @@
-use super::request::{
-    AddCommentRequest, DownloadAttachmentRequest, GetAttachmentListRequest,
-    GetIssueCommentsRequest, GetIssueDetailsRequest, GetIssueSharedFilesRequest,
-    GetIssuesByMilestoneNameRequest, GetRelatedIssuesRequest, GetVersionMilestoneListRequest,
-    UpdateIssueRequest,
-};
 #[cfg(feature = "issue_writable")]
 use super::request::{
-    AddIssueRequest, AddRelatedIssueRequest, RemoveRelatedIssueRequest, UpdateCommentRequest,
+    AddCommentRequest, AddIssueRequest, AddRelatedIssueRequest, RemoveRelatedIssueRequest,
+    UpdateCommentRequest, UpdateIssueRequest,
+};
+use super::request::{
+    DownloadAttachmentRequest, GetAttachmentListRequest, GetIssueCommentsRequest,
+    GetIssueDetailsRequest, GetIssueSharedFilesRequest, GetIssuesByMilestoneNameRequest,
+    GetRelatedIssuesRequest, GetVersionMilestoneListRequest,
 };
 use super::response_transformer::{RelatedIssueListResponse, RelatedIssueResponse};
 use crate::access_control::AccessControl;
@@ -15,10 +15,12 @@ use crate::util::{MatchResult, find_by_name_from_array};
 #[cfg(feature = "issue_writable")]
 use backlog_api_client::backlog_issue::AddIssueParamsBuilder;
 use backlog_api_client::client::BacklogApiClient;
+#[cfg(feature = "issue_writable")]
+use backlog_api_client::{AddCommentParams, UpdateIssueParams};
 use backlog_api_client::{
-    AddCommentParams, Attachment, AttachmentId, Comment, DownloadedFile, GetCommentListParams,
+    Attachment, AttachmentId, Comment, DownloadedFile, GetCommentListParams,
     GetIssueListParamsBuilder, Issue, IssueIdOrKey, IssueKey, IssueSharedFile, Milestone,
-    ProjectIdOrKey, UpdateIssueParams, backlog_issue, backlog_project,
+    ProjectIdOrKey, backlog_issue, backlog_project,
 };
 #[cfg(feature = "issue_writable")]
 use backlog_core::identifier::{IssueTypeId, PriorityId, ProjectId};
