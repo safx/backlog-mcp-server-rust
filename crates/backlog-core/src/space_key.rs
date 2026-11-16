@@ -87,7 +87,7 @@ mod tests {
         );
         assert_eq!(
             SpaceKey::from_str("NULAB"),
-            Ok(SpaceKey::from_str_unchecked("NULAB"))
+            Err(Error::InvalidSpaceKey(String::from("NULAB")))
         );
         assert_eq!(
             SpaceKey::from_str("nulab-inc"),
