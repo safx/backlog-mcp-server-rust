@@ -4,11 +4,11 @@
 /// - BACKLOG_BASE_URL environment variable set to your Backlog space URL
 /// - BACKLOG_API_KEY environment variable set to your API key
 /// - Administrator permission
-/// - A valid team ID in your Backlog space
+/// - BACKLOG_TEST_TEAM_ID environment variable set to a team whose icon can be downloaded
 ///
-/// Run with:
+/// The tests are `#[ignore]`d, so pass `--ignored`:
 /// ```
-/// BACKLOG_BASE_URL=https://yourspace.backlog.jp BACKLOG_API_KEY=your_key cargo test --package backlog-team --test integration_test -- --nocapture
+/// BACKLOG_BASE_URL=https://yourspace.backlog.jp BACKLOG_API_KEY=your_key BACKLOG_TEST_TEAM_ID=123 cargo test --package backlog-team --test integration_test -- --ignored --nocapture
 /// ```
 #[cfg(test)]
 mod tests {
@@ -128,8 +128,7 @@ mod tests {
             }
             Err(e) => {
                 eprintln!("Failed to get team icon: {e}");
-                eprintln!("Note: This may fail if the team doesn't have a custom icon");
-                // Don't panic as team might not have icon
+                panic!("Integration test failed");
             }
         }
     }
