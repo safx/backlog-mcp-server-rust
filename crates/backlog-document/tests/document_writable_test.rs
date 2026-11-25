@@ -408,7 +408,7 @@ mod writable_tests {
 
     mod add_document_attachment {
         use super::super::common::setup_document_api;
-        use backlog_core::identifier::DocumentId;
+        use backlog_core::identifier::{DocumentId, Identifier};
         use backlog_document::api::AddDocumentAttachmentParams;
         use wiremock::matchers::{method, path};
         use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -436,14 +436,15 @@ mod writable_tests {
             Mock::given(method("POST"))
                 .and(path(ATTACHMENTS_PATH))
                 .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
-                    "id": "586",
-                    "documentId": DOCUMENT_ID,
+                    "id": 586,
                     "name": "diagram.png",
                     "size": file_content.len(),
-                    "createdUserId": 1,
-                    "created": "2026-10-30T01:00:00Z",
-                    "updatedUserId": null,
-                    "updated": "2026-10-30T01:00:00Z"
+                    "createdUser": {
+                        "id": 1, "userId": "admin", "name": "admin", "roleType": 1,
+                        "lang": "ja", "mailAddress": "admin@example.com",
+                        "nulabAccount": null, "keyword": "admin", "lastLoginTime": null
+                    },
+                    "created": "2026-10-30T01:00:00Z"
                 })))
                 .expect(1)
                 .mount(&server)
@@ -454,12 +455,10 @@ mod writable_tests {
                 .await
                 .expect("upload should succeed");
 
-            assert_eq!(attachment.id, "586");
-            assert_eq!(attachment.document_id.to_string(), DOCUMENT_ID);
+            assert_eq!(attachment.id.value(), 586);
             assert_eq!(attachment.name, "diagram.png");
             assert_eq!(attachment.size, file_content.len() as u64);
-            assert_eq!(attachment.created_user_id, Some(1));
-            assert_eq!(attachment.updated_user_id, None);
+            assert_eq!(attachment.created_user.name, "admin");
 
             let requests = server.received_requests().await.expect("recording enabled");
             let request = &requests[0];

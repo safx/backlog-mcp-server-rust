@@ -11,14 +11,14 @@ pub(crate) async fn add(
     json: bool,
 ) -> CliResult<()> {
     let document_id: DocumentId = document_id.trim().parse()?;
-    let params = AddDocumentAttachmentParams::new(document_id, file);
+    let params = AddDocumentAttachmentParams::new(document_id.clone(), file);
     let attachment = client.document().add_document_attachment(params).await?;
     if json {
         println!("{}", serde_json::to_string_pretty(&attachment)?);
     } else {
         println!(
             "Attachment {} ({}, {} bytes) added to document {}",
-            attachment.id, attachment.name, attachment.size, attachment.document_id
+            attachment.id, attachment.name, attachment.size, document_id
         );
     }
     Ok(())

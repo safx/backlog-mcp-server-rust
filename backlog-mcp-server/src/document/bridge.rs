@@ -458,7 +458,7 @@ pub(crate) async fn remove_document_tag_bridge(
 #[cfg(feature = "document_writable")]
 #[derive(Debug, Serialize)]
 pub(crate) struct AddedDocumentAttachment {
-    pub attachment_id: String,
+    pub attachment_id: u32,
     pub name: String,
     pub size: u64,
     pub url: String,
@@ -529,6 +529,8 @@ pub(crate) async fn add_document_attachment_bridge(
     access_control: &AccessControl,
     upload_dirs: &[std::path::PathBuf],
 ) -> Result<AddedDocumentAttachment> {
+    use backlog_core::identifier::Identifier;
+
     let document_id = DocumentId::from_str(req.document_id.trim()).map_err(parameter_error)?;
     let file_path = uploadable_file(&req.file_path, upload_dirs)?;
     let client = client.lock().await;
@@ -546,15 +548,18 @@ pub(crate) async fn add_document_attachment_bridge(
         .await?;
     let attachment = client
         .document()
-        .add_document_attachment(AddDocumentAttachmentParams::new(document_id, file_path))
+        .add_document_attachment(AddDocumentAttachmentParams::new(
+            document_id.clone(),
+            file_path,
+        ))
         .await?;
     let url = format!(
         "/document/backend/{}/{}/file/{}",
-        project.project_key, attachment.document_id, attachment.id
+        project.project_key, document_id, attachment.id
     );
     Ok(AddedDocumentAttachment {
         markdown: format!("![{}]({url})", markdown_image_alt(&attachment.name)),
-        attachment_id: attachment.id,
+        attachment_id: attachment.id.value(),
         name: attachment.name,
         size: attachment.size,
         url,
