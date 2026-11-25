@@ -1,11 +1,36 @@
 use backlog_api_core::{
     BacklogApiErrorResponse, Error as ApiError, IntoDownloadRequest, IntoRequest,
-    IntoUploadRequest, Result, bytes,
+    IntoUploadRequest, Result, bytes, join_api_path,
 };
 use reqwest::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
 use std::time::Duration;
 use tokio::fs;
 use url::Url;
+
+/// Header that carries the API key (https://developer.nulab.com/ja/docs/backlog/auth/).
+const API_KEY_HEADER: &str = "backlog-api-key";
+/// Same limit as reqwest's default policy.
+const MAX_REDIRECTS: usize = 10;
+
+/// Follows redirects only within the origin of the first request.
+///
+/// On a cross-origin redirect reqwest drops only the standard credential headers
+/// (`Authorization`, `Cookie`, ...), so the API key header would be sent to the other host.
+fn redirect_policy() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|attempt| {
+        let same_origin = attempt
+            .previous()
+            .first()
+            .is_some_and(|first| first.origin() == attempt.url().origin());
+        if !same_origin {
+            attempt.stop()
+        } else if attempt.previous().len() > MAX_REDIRECTS {
+            attempt.error("too many redirects")
+        } else {
+            attempt.follow()
+        }
+    })
+}
 
 /// Timeout for establishing a TCP/TLS connection.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -147,6 +172,7 @@ impl Client {
             client: reqwest::Client::builder()
                 .connect_timeout(CONNECT_TIMEOUT)
                 .read_timeout(READ_TIMEOUT)
+                .redirect(redirect_policy())
                 .build()?,
             auth_token: None,
             api_key: None,
@@ -199,11 +225,7 @@ impl Client {
         P: IntoUploadRequest,
         T: serde::de::DeserializeOwned + Send,
     {
-        let path = params.path();
-        let url = self
-            .base_url
-            .join(&path)
-            .map_err(|e| ApiError::UrlConstruction(format!("Failed to build URL: {e}")))?;
+        let url = join_api_path(&self.base_url, &params.path())?;
         let file_path = params.file_path().clone();
         let field_name = params.file_field_name().to_string();
         let additional_fields = params.additional_fields();
@@ -261,9 +283,13 @@ impl Client {
             );
         }
 
+        // Sent as a header, not the `apiKey` query parameter: reqwest puts the request URL into
+        // its error messages, which reach callers and logs.
         if let Some(key) = &self.api_key {
-            let url = request.url_mut();
-            url.query_pairs_mut().append_pair("apiKey", key);
+            let mut value = reqwest::header::HeaderValue::from_str(key)
+                .map_err(|e| ApiError::InvalidAuthToken(format!("Invalid API key: {e}")))?;
+            value.set_sensitive(true);
+            request.headers_mut().insert(API_KEY_HEADER, value);
         }
 
         let response = self.client.execute(request).await?;

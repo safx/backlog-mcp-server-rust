@@ -30,6 +30,11 @@ impl IssueKey {
             key_id,
         }
     }
+
+    /// The project key part, e.g. `BLG` for `BLG-123`.
+    pub fn project_key(&self) -> &ProjectKey {
+        &self.project_key
+    }
 }
 
 impl From<IssueKey> for String {
@@ -139,6 +144,12 @@ fn test_issue_key_to_string() {
         IssueKey::from_str("BLG-123").unwrap().to_string(),
         "BLG-123".to_string()
     );
+}
+
+#[test]
+fn test_issue_key_project_key() {
+    let issue_key = IssueKey::from_str("BLG-123").unwrap();
+    assert_eq!(issue_key.project_key().as_ref(), "BLG");
 }
 
 #[test]
