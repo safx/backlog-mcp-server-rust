@@ -103,8 +103,41 @@ async fn test_get_team_success() {
     assert_eq!(team.members.len(), 2);
     assert_eq!(team.members[0].name, "admin");
     assert_eq!(team.members[1].name, "user1");
-    assert_eq!(team.created_user.name, "admin");
-    assert_eq!(team.updated_user.name, "admin");
+    assert_eq!(team.created_user.map(|u| u.name).as_deref(), Some("admin"));
+    assert_eq!(team.updated_user.map(|u| u.name).as_deref(), Some("admin"));
+}
+
+#[tokio::test]
+async fn test_get_team_without_creator_and_updater() {
+    let mock_server = MockServer::start().await;
+    let api = setup_team_api(&mock_server).await;
+
+    let team_id = 124;
+    Mock::given(method("GET"))
+        .and(path(format!("/api/v2/teams/{team_id}")))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "id": team_id,
+            "name": "Synced Team",
+            "members": [],
+            "displayOrder": null,
+            "createdUser": null,
+            "created": "2024-01-01T00:00:00Z",
+            "updatedUser": null,
+            "updated": "2024-01-02T00:00:00Z"
+        })))
+        .mount(&mock_server)
+        .await;
+
+    let team = api
+        .get_team(GetTeamParams {
+            team_id: TeamId::new(team_id),
+        })
+        .await
+        .expect("a team without creator and updater should deserialize");
+
+    assert_eq!(team.name, "Synced Team");
+    assert_eq!(team.created_user, None);
+    assert_eq!(team.updated_user, None);
 }
 
 #[tokio::test]

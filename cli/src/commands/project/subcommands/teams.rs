@@ -31,12 +31,16 @@ pub async fn list(client: &BacklogApiClient, project_id_or_key: &str) -> CliResu
                     println!(
                         "  Created: {} by {}",
                         team.created.format("%Y-%m-%d %H:%M"),
-                        team.created_user.name
+                        team.created_user
+                            .as_ref()
+                            .map_or("N/A", |u| u.name.as_str())
                     );
                     println!(
                         "  Updated: {} by {}",
                         team.updated.format("%Y-%m-%d %H:%M"),
-                        team.updated_user.name
+                        team.updated_user
+                            .as_ref()
+                            .map_or("N/A", |u| u.name.as_str())
                     );
                     println!();
                 }

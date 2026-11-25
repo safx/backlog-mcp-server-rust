@@ -88,8 +88,16 @@ pub async fn handle_team_command(api: TeamApi, args: TeamArgs) -> CliResult<()> 
             }
             println!();
 
-            println!("Created by: {} at {}", team.created_user.name, team.created);
-            println!("Updated by: {} at {}", team.updated_user.name, team.updated);
+            let created_by = team
+                .created_user
+                .as_ref()
+                .map_or("N/A", |u| u.name.as_str());
+            let updated_by = team
+                .updated_user
+                .as_ref()
+                .map_or("N/A", |u| u.name.as_str());
+            println!("Created by: {created_by} at {}", team.created);
+            println!("Updated by: {updated_by} at {}", team.updated);
         }
         TeamCommands::List {
             order,
