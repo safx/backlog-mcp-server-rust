@@ -113,6 +113,38 @@ mod tests {
         assert_eq!(teams.len(), 0);
     }
 
+    #[tokio::test]
+    async fn test_get_project_team_list_without_creator_and_updater() {
+        let mock_server = MockServer::start().await;
+        let project_api = setup_project_api(&mock_server).await;
+
+        Mock::given(method("GET"))
+            .and(path("/api/v2/projects/1/teams"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(serde_json::json!([{
+                    "id": 4,
+                    "name": "Synced Team",
+                    "members": [],
+                    "createdUser": null,
+                    "created": "2023-01-01T00:00:00Z",
+                    "updatedUser": null,
+                    "updated": "2023-01-01T00:00:00Z"
+                }])),
+            )
+            .mount(&mock_server)
+            .await;
+
+        let teams = project_api
+            .get_project_team_list(GetProjectTeamListParams {
+                project_id_or_key: ProjectIdOrKey::Id(1.into()),
+            })
+            .await
+            .expect("a team without creator and updater should deserialize");
+
+        assert_eq!(teams[0].created_user, None);
+        assert_eq!(teams[0].updated_user, None);
+    }
+
     #[cfg(feature = "writable")]
     #[tokio::test]
     async fn test_add_project_team() {

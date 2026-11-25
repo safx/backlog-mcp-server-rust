@@ -8,9 +8,9 @@ pub struct Team {
     pub id: TeamId,
     pub name: String,
     pub members: Vec<User>,
-    pub created_user: User,
+    pub created_user: Option<User>,
     pub created: DateTime<Utc>,
-    pub updated_user: User,
+    pub updated_user: Option<User>,
     pub updated: DateTime<Utc>,
 }
 
