@@ -2,7 +2,7 @@ use backlog_api_core::{
     BacklogApiErrorResponse, Error as ApiError, IntoDownloadRequest, IntoRequest,
     IntoUploadRequest, Result, bytes, join_api_path,
 };
-use reqwest::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
+use reqwest::header::{CONTENT_DISPOSITION, CONTENT_TYPE, LOCATION};
 use std::time::Duration;
 use tokio::fs;
 use url::Url;
@@ -16,6 +16,7 @@ const MAX_REDIRECTS: usize = 10;
 ///
 /// On a cross-origin redirect reqwest drops only the standard credential headers
 /// (`Authorization`, `Cookie`, ...), so the API key header would be sent to the other host.
+/// [`Client::download_file`] follows a stopped redirect itself, without credentials.
 fn redirect_policy() -> reqwest::redirect::Policy {
     reqwest::redirect::Policy::custom(|attempt| {
         let same_origin = attempt
@@ -37,6 +38,56 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// Idle read timeout: aborts if no bytes are read for this long, but does not
 /// cap total transfer time, so large attachment downloads are not affected.
 const READ_TIMEOUT: Duration = Duration::from_secs(30);
+
+fn http_client(redirect: reqwest::redirect::Policy) -> reqwest::Result<reqwest::Client> {
+    reqwest::Client::builder()
+        .connect_timeout(CONNECT_TIMEOUT)
+        .read_timeout(READ_TIMEOUT)
+        .redirect(redirect)
+        .build()
+}
+
+/// The target of a redirect that [`redirect_policy`] stopped because it leaves the origin.
+fn cross_origin_redirect(response: &reqwest::Response) -> Option<Url> {
+    if !matches!(response.status().as_u16(), 301 | 302 | 303 | 307 | 308) {
+        return None;
+    }
+    let location = response.headers().get(LOCATION)?.to_str().ok()?;
+    let target = response.url().join(location).ok()?;
+    (target.origin() != response.url().origin()).then_some(target)
+}
+
+/// Turns a non-2xx response into an error, parsing Backlog's error body when there is one.
+async fn error_for_status(response: reqwest::Response) -> Result<reqwest::Response> {
+    if response.status().is_success() {
+        return Ok(response);
+    }
+    let status = response.status().as_u16();
+    let error_body_text = response
+        .text()
+        .await
+        .unwrap_or_else(|e| format!("Failed to read error body: {e}"));
+
+    match serde_json::from_str::<BacklogApiErrorResponse>(&error_body_text) {
+        Ok(parsed_errors) => {
+            let summary = parsed_errors
+                .errors
+                .iter()
+                .map(|e| e.message.clone())
+                .collect::<Vec<String>>()
+                .join("; ");
+            Err(ApiError::HttpStatus {
+                status,
+                errors: parsed_errors.errors,
+                errors_summary: summary,
+            })
+        }
+        Err(_) => Err(ApiError::UnparseableErrorResponse {
+            status,
+            body: error_body_text,
+        }),
+    }
+}
 
 /// A trait for converting HTTP responses into different output types
 pub trait IntoResponse {
@@ -160,6 +211,8 @@ impl IntoResponse for FileResponse {
 pub struct Client {
     base_url: Url,
     client: reqwest::Client,
+    /// Never sends credentials, so its redirects need no origin check.
+    anonymous_client: reqwest::Client,
     auth_token: Option<String>,
     api_key: Option<String>,
 }
@@ -169,11 +222,8 @@ impl Client {
     pub fn new(base_url: &str) -> Result<Self> {
         Ok(Self {
             base_url: Url::parse(base_url)?,
-            client: reqwest::Client::builder()
-                .connect_timeout(CONNECT_TIMEOUT)
-                .read_timeout(READ_TIMEOUT)
-                .redirect(redirect_policy())
-                .build()?,
+            client: http_client(redirect_policy())?,
+            anonymous_client: http_client(reqwest::redirect::Policy::limited(MAX_REDIRECTS))?,
             auth_token: None,
             api_key: None,
         })
@@ -202,12 +252,22 @@ impl Client {
     }
 
     /// Downloads a file using the IntoDownloadRequest trait
+    ///
+    /// A redirect to another origin is followed with a new request that carries no credentials:
+    /// user and team icons are served by Nulab's account service. JSON requests do not follow
+    /// one, since a Backlog API response that leaves the space is not one they can use.
     pub async fn download_file<P>(&self, params: P) -> Result<DownloadedFile>
     where
         P: IntoDownloadRequest,
     {
         let request = params.into_request(&self.client, &self.base_url)?;
-        self.execute_unified(request, FileResponse).await
+        let mut response = self.send(request).await?;
+        if let Some(target) = cross_origin_redirect(&response) {
+            response = self.anonymous_client.get(target).send().await?;
+        }
+        FileResponse
+            .from_response(error_for_status(response).await?)
+            .await
     }
 
     /// Executes a request that returns 204 No Content
@@ -266,13 +326,20 @@ impl Client {
     /// Unified method for executing requests with customizable response handling
     pub async fn execute_unified<R>(
         &self,
-        mut request: reqwest::Request,
+        request: reqwest::Request,
         response_handler: R,
     ) -> Result<R::Output>
     where
         R: IntoResponse,
     {
-        // Add authentication headers to the request
+        let response = self.send(request).await?;
+        response_handler
+            .from_response(error_for_status(response).await?)
+            .await
+    }
+
+    /// Sends a request with the client's credentials.
+    async fn send(&self, mut request: reqwest::Request) -> Result<reqwest::Response> {
         if let Some(token) = &self.auth_token {
             let headers = request.headers_mut();
             headers.insert(
@@ -292,39 +359,6 @@ impl Client {
             request.headers_mut().insert(API_KEY_HEADER, value);
         }
 
-        let response = self.client.execute(request).await?;
-
-        if !response.status().is_success() {
-            let status = response.status().as_u16();
-            let error_body_text = response
-                .text()
-                .await
-                .unwrap_or_else(|e| format!("Failed to read error body: {e}"));
-
-            // Attempt to parse as BacklogApiErrorResponse
-            match serde_json::from_str::<BacklogApiErrorResponse>(&error_body_text) {
-                Ok(parsed_errors) => {
-                    let summary = parsed_errors
-                        .errors
-                        .iter()
-                        .map(|e| e.message.clone())
-                        .collect::<Vec<String>>()
-                        .join("; ");
-                    return Err(ApiError::HttpStatus {
-                        status,
-                        errors: parsed_errors.errors,
-                        errors_summary: summary,
-                    });
-                }
-                Err(_) => {
-                    return Err(ApiError::UnparseableErrorResponse {
-                        status,
-                        body: error_body_text,
-                    });
-                }
-            }
-        }
-
-        response_handler.from_response(response).await
+        Ok(self.client.execute(request).await?)
     }
 }
