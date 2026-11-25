@@ -896,8 +896,9 @@ async fn add_and_update_return_slim_write_result() {
 
 #[cfg(feature = "document_writable")]
 fn attachment_record(name: &str) -> Value {
-    json!({"id":"586","documentId":ID,"name":name,"size":3,"createdUserId":1,
-        "created":"2026-10-30T01:00:00Z","updatedUserId":1,"updated":"2026-10-30T01:00:00Z"})
+    let user = json!({"id": 1, "userId": "test", "name": "Test", "roleType": 1, "lang": "ja",
+        "mailAddress": "test@example.com", "lastLoginTime": null});
+    json!({"id":586,"name":name,"size":3,"createdUser":user,"created":"2026-10-30T01:00:00Z"})
 }
 
 #[cfg(feature = "document_writable")]
@@ -936,7 +937,7 @@ async fn attachment_add_returns_image_markdown_under_the_document_project() {
     let url = format!("/document/backend/PRJ/{ID}/file/586");
     assert_eq!(
         serde_json::to_value(&added).unwrap(),
-        json!({"attachment_id":"586","name":"a]b\\c.png","size":3,"url":url,
+        json!({"attachment_id":586,"name":"a]b\\c.png","size":3,"url":url,
             "markdown":format!("![a\\]b\\\\c.png]({url})")})
     );
 }
