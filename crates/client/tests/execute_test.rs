@@ -1,4 +1,4 @@
-use backlog_api_core::{HttpMethod, IntoRequest};
+use backlog_api_core::{HttpMethod, IntoDownloadRequest, IntoRequest};
 use client::Client;
 use serde::{Deserialize, Serialize};
 use wiremock::{
@@ -99,6 +99,15 @@ impl IntoRequest for TestRequest {
 
     fn to_form(&self) -> impl Serialize {
         self.form_params.clone()
+    }
+}
+
+/// Test request struct implementing IntoDownloadRequest
+struct TestDownload(&'static str);
+
+impl IntoDownloadRequest for TestDownload {
+    fn path(&self) -> String {
+        self.0.to_string()
     }
 }
 
@@ -612,6 +621,132 @@ async fn test_same_origin_redirect_is_followed_with_api_key() {
     assert_eq!(
         result.expect("same-origin redirect should be followed").id,
         4
+    );
+}
+
+#[tokio::test]
+async fn test_execute_does_not_follow_cross_origin_redirect() {
+    let api = MockServer::start().await;
+    let other_origin = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v2/resource"))
+        .respond_with(
+            ResponseTemplate::new(302)
+                .insert_header("Location", format!("{}/resource", other_origin.uri())),
+        )
+        .mount(&api)
+        .await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200))
+        .expect(0)
+        .mount(&other_origin)
+        .await;
+
+    let client = Client::new(&api.uri())
+        .expect("Client::new should succeed")
+        .with_api_key("secret_key_123");
+    let result: Result<TestResponse, _> =
+        client.execute(TestRequest::get("/api/v2/resource")).await;
+
+    assert!(
+        matches!(
+            result,
+            Err(backlog_api_core::Error::UnparseableErrorResponse { status: 302, .. })
+        ),
+        "{result:?}"
+    );
+}
+
+/// Mounts mocks on `server` that fail the test if a request carries credentials.
+async fn expect_no_credentials(server: &MockServer) {
+    for name in ["Backlog-API-Key", "Authorization"] {
+        Mock::given(header_exists(name))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(0)
+            .mount(server)
+            .await;
+    }
+}
+
+#[tokio::test]
+async fn test_download_follows_cross_origin_redirects_without_credentials() {
+    let api = MockServer::start().await;
+    let account_service = MockServer::start().await;
+    let cdn = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v2/users/1/icon"))
+        .respond_with(ResponseTemplate::new(303).insert_header(
+            "Location",
+            format!("{}/account/1/photo/large", account_service.uri()),
+        ))
+        .expect(1)
+        .mount(&api)
+        .await;
+    expect_no_credentials(&account_service).await;
+    Mock::given(method("GET"))
+        .and(path("/account/1/photo/large"))
+        .respond_with(
+            ResponseTemplate::new(302).insert_header("Location", format!("{}/icon.png", cdn.uri())),
+        )
+        .expect(1)
+        .mount(&account_service)
+        .await;
+    expect_no_credentials(&cdn).await;
+    Mock::given(method("GET"))
+        .and(path("/icon.png"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .insert_header("Content-Type", "image/png")
+                .set_body_bytes(b"\x89PNG".to_vec()),
+        )
+        .expect(1)
+        .mount(&cdn)
+        .await;
+
+    let client = Client::new(&api.uri())
+        .expect("Client::new should succeed")
+        .with_api_key("secret_key_123")
+        .with_auth_token("secret_token_456");
+    let file = client
+        .download_file(TestDownload("/api/v2/users/1/icon"))
+        .await
+        .expect("cross-origin redirect of a download should be followed");
+
+    assert_eq!(file.content_type, "image/png");
+    assert_eq!(file.bytes.as_ref(), b"\x89PNG");
+}
+
+#[tokio::test]
+async fn test_download_reports_the_status_of_the_redirect_target() {
+    let api = MockServer::start().await;
+    let account_service = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v2/teams/1/icon"))
+        .respond_with(ResponseTemplate::new(303).insert_header(
+            "Location",
+            format!("{}/groups/1/photo/large", account_service.uri()),
+        ))
+        .mount(&api)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/groups/1/photo/large"))
+        .respond_with(ResponseTemplate::new(404).set_body_string("not found"))
+        .mount(&account_service)
+        .await;
+
+    let client = Client::new(&api.uri())
+        .expect("Client::new should succeed")
+        .with_api_key("secret_key_123");
+    let result = client
+        .download_file(TestDownload("/api/v2/teams/1/icon"))
+        .await;
+
+    assert!(
+        matches!(
+            result,
+            Err(backlog_api_core::Error::UnparseableErrorResponse { status: 404, .. })
+        ),
+        "{result:?}"
     );
 }
 
