@@ -3,7 +3,7 @@ use client::Client;
 use serde::{Deserialize, Serialize};
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
-    matchers::{header, method, path, query_param},
+    matchers::{header, header_exists, method, path, query_param_is_missing},
 };
 
 // ============================================================================
@@ -504,7 +504,7 @@ async fn test_missing_auth_returns_401() {
 }
 
 #[tokio::test]
-async fn test_with_api_key_adds_query_param() {
+async fn test_with_api_key_sends_header_not_query_param() {
     let server = MockServer::start().await;
     let client = Client::new(&server.uri())
         .expect("Client::new should succeed")
@@ -518,7 +518,8 @@ async fn test_with_api_key_adds_query_param() {
 
     Mock::given(method("GET"))
         .and(path("/api/v2/resource"))
-        .and(query_param("apiKey", "api_key_abc123"))
+        .and(header("Backlog-API-Key", "api_key_abc123"))
+        .and(query_param_is_missing("apiKey"))
         .respond_with(ResponseTemplate::new(200).set_body_json(&response_body))
         .mount(&server)
         .await;
@@ -526,9 +527,140 @@ async fn test_with_api_key_adds_query_param() {
     let params = TestRequest::get("/api/v2/resource");
     let result: Result<TestResponse, _> = client.execute(params).await;
 
-    let response = result.expect("execute with api key should succeed when query param matches");
+    let response = result.expect("execute with api key should succeed when the header matches");
     assert_eq!(response.id, 2);
     assert_eq!(response.name, "api_key_resource");
+}
+
+#[tokio::test]
+async fn test_transport_error_does_not_expose_api_key() {
+    // Bind and release a port so that nothing listens on it and the request fails to connect.
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .and_then(|listener| listener.local_addr())
+        .expect("binding an ephemeral port should succeed")
+        .port();
+    let client = Client::new(&format!("http://127.0.0.1:{port}"))
+        .expect("Client::new should succeed")
+        .with_api_key("secret_key_123");
+
+    let params = TestRequest::get("/api/v2/space");
+    let result: Result<TestResponse, _> = client.execute(params).await;
+
+    let err = result.expect_err("a request to a closed port should fail");
+    let message = format!("{err} / {err:?}");
+    assert!(
+        !message.contains("secret_key_123"),
+        "error exposes the API key: {message}"
+    );
+}
+
+#[tokio::test]
+async fn test_api_key_is_not_sent_to_another_origin_on_redirect() {
+    let api = MockServer::start().await;
+    let other_origin = MockServer::start().await;
+
+    Mock::given(method("GET"))
+        .and(path("/api/v2/resource"))
+        .respond_with(
+            ResponseTemplate::new(302)
+                .insert_header("Location", format!("{}/collect", other_origin.uri())),
+        )
+        .mount(&api)
+        .await;
+    Mock::given(header_exists("Backlog-API-Key"))
+        .respond_with(ResponseTemplate::new(200))
+        .expect(0)
+        .mount(&other_origin)
+        .await;
+
+    let client = Client::new(&api.uri())
+        .expect("Client::new should succeed")
+        .with_api_key("secret_key_123");
+    let params = TestRequest::get("/api/v2/resource");
+    let _: Result<TestResponse, _> = client.execute(params).await;
+}
+
+#[tokio::test]
+async fn test_same_origin_redirect_is_followed_with_api_key() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v2/old"))
+        .respond_with(
+            ResponseTemplate::new(302)
+                .insert_header("Location", format!("{}/api/v2/new", server.uri())),
+        )
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/v2/new"))
+        .and(header("Backlog-API-Key", "secret_key_123"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "id": 4,
+            "name": "moved",
+            "value": null
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let client = Client::new(&server.uri())
+        .expect("Client::new should succeed")
+        .with_api_key("secret_key_123");
+    let params = TestRequest::get("/api/v2/old");
+    let result: Result<TestResponse, _> = client.execute(params).await;
+
+    assert_eq!(
+        result.expect("same-origin redirect should be followed").id,
+        4
+    );
+}
+
+#[tokio::test]
+async fn test_dot_segments_in_path_are_refused() {
+    let server = MockServer::start().await;
+    Mock::given(path("/api/v2/projects/SECRET/files/metadata/"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!([])))
+        .expect(0)
+        .mount(&server)
+        .await;
+    let client = Client::new(&server.uri()).expect("Client::new should succeed");
+
+    for traversal in [
+        "../../../SECRET/files/metadata/",
+        "%2e%2e/%2E%2E/.%2e/SECRET/files/metadata/",
+        "..\\..\\..\\SECRET\\files\\metadata\\",
+        ".\t./.\n./..\r/SECRET/files/metadata/",
+        "dir/.. \u{1}",
+        "./",
+    ] {
+        let params = TestRequest::get(format!(
+            "/api/v2/projects/PUBLIC/files/metadata/{traversal}"
+        ));
+        let result: Result<serde_json::Value, _> = client.execute(params).await;
+        assert!(
+            matches!(result, Err(backlog_api_core::Error::UrlConstruction(_))),
+            "{traversal}: {result:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn test_dotted_names_that_are_not_dot_segments_are_sent() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path(
+            "/api/v2/projects/PUBLIC/files/metadata/.hidden/v1.2/...",
+        ))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!([])))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let client = Client::new(&server.uri()).expect("Client::new should succeed");
+
+    let params = TestRequest::get("/api/v2/projects/PUBLIC/files/metadata/.hidden/v1.2/...");
+    let result: Result<serde_json::Value, _> = client.execute(params).await;
+
+    result.expect("names that only contain dots should be sent unchanged");
 }
 
 #[tokio::test]
@@ -546,7 +678,7 @@ async fn test_api_key_on_post_request() {
 
     Mock::given(method("POST"))
         .and(path("/api/v2/create_with_key"))
-        .and(query_param("apiKey", "post_api_key_xyz"))
+        .and(header("Backlog-API-Key", "post_api_key_xyz"))
         .respond_with(ResponseTemplate::new(200).set_body_json(&response_body))
         .mount(&server)
         .await;
@@ -575,7 +707,7 @@ async fn test_with_both_auth_methods() {
     Mock::given(method("GET"))
         .and(path("/api/v2/dual_auth"))
         .and(header("Authorization", "Bearer bearer_token"))
-        .and(query_param("apiKey", "api_key"))
+        .and(header("Backlog-API-Key", "api_key"))
         .respond_with(ResponseTemplate::new(200).set_body_json(&response_body))
         .mount(&server)
         .await;

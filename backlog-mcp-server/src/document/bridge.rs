@@ -494,8 +494,10 @@ fn uploadable_file(
             "file_path must be absolute: {file_path}"
         )));
     }
-    // The resolved path is uploaded, not the given one: re-reading a symlink after the
-    // directory check would let it be swapped to a file outside the allowed directories.
+    // The resolved path is uploaded, not the given one, so re-pointing the given symlink after
+    // the check has no effect. Replacing the resolved file, or a directory on its path, before
+    // the read is not prevented: that needs a no-follow open of every path component, and
+    // whoever can do it can already write inside BACKLOG_UPLOAD_DIRS.
     let resolved = path
         .canonicalize()
         .map_err(|e| parameter_error(format!("cannot read file_path {file_path}: {e}")))?;

@@ -291,7 +291,7 @@ To run this server, the following environment variables must be set:
 Optional environment variables:
 
 -   `BACKLOG_PROJECTS`: Comma-separated list of allowed project keys (e.g., `MFP,DEMO,TEST`). When set, the server will only allow access to the specified projects. If not set, all projects accessible with the API key are available.
--   `BACKLOG_UPLOAD_DIRS`: Directories `document_attachment_add` may read files from, separated like `PATH` (`:` on macOS/Linux, `;` on Windows). Paths are resolved, so a symlink inside these directories that points outside them is rejected. If not set, the tool refuses every upload. Files over 50 MiB are rejected.
+-   `BACKLOG_UPLOAD_DIRS`: Directories `document_attachment_add` may read files from, separated like `PATH` (`:` on macOS/Linux, `;` on Windows). Paths are resolved, so a symlink inside these directories that points outside them is rejected. A file replaced between this check and the read is not detected, so list only directories that untrusted users and processes cannot write to. If not set, the tool refuses every upload. Files over 50 MiB are rejected.
 -   `BACKLOG_PREFIX`: Custom prefix for tool names (default: `backlog_`). For example, setting `BACKLOG_PREFIX=""` removes the prefix, making tools accessible as `issue_details_get` instead of `backlog_issue_details_get`. Setting `BACKLOG_PREFIX="my_"` changes tools to `my_issue_details_get`.
 
 These environment variables are expected to be passed by the MCP client system when launching the server.

@@ -1,8 +1,34 @@
-use crate::{HttpMethod, Result};
+use crate::{Error, HttpMethod, Result};
 use reqwest::Client as ReqwestClient;
 use serde::Serialize;
 use std::path::PathBuf;
 use url::Url;
+
+/// Joins an API path onto the base URL.
+///
+/// `Url::join` resolves `.` and `..` segments, including `%2e` spellings, segments separated
+/// by `\`, and segments split by tab or newline characters (which the URL parser removes). A
+/// path built from caller input could therefore reach a different resource than the one its
+/// parts were checked against, so such paths are refused rather than normalized.
+pub fn join_api_path(base_url: &Url, path: &str) -> Result<Url> {
+    // Apply the URL parser's input cleanup first, so the segments checked are the ones it sees.
+    let parsed_form: String = path
+        .trim_matches(|c: char| c <= ' ')
+        .chars()
+        .filter(|c| !matches!(c, '\t' | '\n' | '\r'))
+        .collect();
+    let path_part = parsed_form.split(['?', '#']).next().unwrap_or_default();
+    let has_dot_segment = path_part.split(['/', '\\']).any(|segment| {
+        let segment = segment.to_ascii_lowercase().replace("%2e", ".");
+        segment == "." || segment == ".."
+    });
+    if has_dot_segment {
+        return Err(Error::UrlConstruction(format!(
+            "path must not contain '.' or '..' segments: {path}"
+        )));
+    }
+    Ok(base_url.join(path)?)
+}
 
 /// A trait for converting request parameters into a complete HTTP request.
 ///
@@ -40,8 +66,7 @@ pub trait IntoRequest {
     where
         Self: Sized,
     {
-        let path = self.path();
-        let url = base_url.join(&path)?;
+        let url = join_api_path(base_url, &self.path())?;
         let method = self.method();
         let reqwest_method = method.to_reqwest();
 
@@ -83,8 +108,7 @@ pub trait IntoDownloadRequest {
     where
         Self: Sized,
     {
-        let path = self.path();
-        let url = base_url.join(&path)?;
+        let url = join_api_path(base_url, &self.path())?;
 
         let request = client.request(reqwest::Method::GET, url).build()?;
 

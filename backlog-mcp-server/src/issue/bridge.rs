@@ -35,16 +35,12 @@ pub(crate) async fn get_issue_details(
 ) -> Result<Issue> {
     let client_guard = client.lock().await;
     let parsed_issue_key = IssueKey::from_str(req.issue_key.trim())?;
-    let issue = client_guard
-        .issue()
-        .get_issue(backlog_issue::GetIssueParams::new(parsed_issue_key.clone()))
-        .await?;
-
-    access_control
-        .check_project_access_by_id_async(&issue.project_id, &client_guard)
-        .await?;
-
-    Ok(issue)
+    fetch_checked_issue(
+        &client_guard,
+        &IssueIdOrKey::Key(parsed_issue_key),
+        access_control,
+    )
+    .await
 }
 
 pub(crate) async fn get_version_milestone_list(
@@ -129,16 +125,7 @@ pub(crate) async fn update_issue_impl(
     let client_guard = client.lock().await;
 
     let parsed_issue_id_or_key = IssueIdOrKey::from_str(req.issue_id_or_key.trim())?;
-    let issue = client_guard
-        .issue()
-        .get_issue(backlog_issue::GetIssueParams::new(
-            parsed_issue_id_or_key.clone(),
-        ))
-        .await?;
-
-    access_control
-        .check_project_access_by_id_async(&issue.project_id, &client_guard)
-        .await?;
+    let issue = fetch_checked_issue(&client_guard, &parsed_issue_id_or_key, access_control).await?;
 
     let mut update_params = UpdateIssueParams::try_from(req.clone())?;
 
@@ -168,14 +155,7 @@ pub(crate) async fn get_issue_comments_impl(
     let client_guard = client.lock().await;
 
     let parsed_issue_id_or_key = IssueIdOrKey::from_str(req.issue_id_or_key.trim())?;
-    let issue = client_guard
-        .issue()
-        .get_issue(backlog_issue::GetIssueParams::new(parsed_issue_id_or_key))
-        .await?;
-
-    access_control
-        .check_project_access_by_id_async(&issue.project_id, &client_guard)
-        .await?;
+    fetch_checked_issue(&client_guard, &parsed_issue_id_or_key, access_control).await?;
 
     let comments = client_guard
         .issue()
@@ -192,17 +172,7 @@ pub(crate) async fn get_attachment_list_impl(
     let parsed_issue_id_or_key = IssueIdOrKey::from_str(req.issue_id_or_key.trim())?;
 
     let client_guard = client.lock().await;
-
-    let issue = client_guard
-        .issue()
-        .get_issue(backlog_issue::GetIssueParams::new(
-            parsed_issue_id_or_key.clone(),
-        ))
-        .await?;
-
-    access_control
-        .check_project_access_by_id_async(&issue.project_id, &client_guard)
-        .await?;
+    fetch_checked_issue(&client_guard, &parsed_issue_id_or_key, access_control).await?;
 
     let attachments = client_guard
         .issue()
@@ -222,17 +192,7 @@ pub(crate) async fn download_issue_attachment_file(
     let parsed_attachment_id = AttachmentId::new(req.attachment_id);
 
     let client_guard = client.lock().await;
-
-    let issue = client_guard
-        .issue()
-        .get_issue(backlog_issue::GetIssueParams::new(
-            parsed_issue_id_or_key.clone(),
-        ))
-        .await?;
-
-    access_control
-        .check_project_access_by_id_async(&issue.project_id, &client_guard)
-        .await?;
+    fetch_checked_issue(&client_guard, &parsed_issue_id_or_key, access_control).await?;
 
     let params =
         backlog_issue::GetAttachmentFileParams::new(parsed_issue_id_or_key, parsed_attachment_id);
@@ -251,14 +211,7 @@ pub(crate) async fn add_comment_impl(
     let client_guard = client.lock().await;
 
     let parsed_issue_id_or_key = IssueIdOrKey::from_str(req.issue_id_or_key.trim())?;
-    let issue = client_guard
-        .issue()
-        .get_issue(backlog_issue::GetIssueParams::new(parsed_issue_id_or_key))
-        .await?;
-
-    access_control
-        .check_project_access_by_id_async(&issue.project_id, &client_guard)
-        .await?;
+    fetch_checked_issue(&client_guard, &parsed_issue_id_or_key, access_control).await?;
 
     let comment = client_guard.issue().add_comment(add_comment_params).await?;
     Ok(comment)
@@ -277,17 +230,7 @@ pub(crate) async fn update_comment_impl(
     let comment_id = CommentId::new(req.comment_id);
 
     let client_guard = client.lock().await;
-
-    let issue = client_guard
-        .issue()
-        .get_issue(backlog_issue::GetIssueParams::new(
-            parsed_issue_id_or_key.clone(),
-        ))
-        .await?;
-
-    access_control
-        .check_project_access_by_id_async(&issue.project_id, &client_guard)
-        .await?;
+    fetch_checked_issue(&client_guard, &parsed_issue_id_or_key, access_control).await?;
 
     let params = UpdateCommentParams {
         issue_id_or_key: parsed_issue_id_or_key,
@@ -307,17 +250,7 @@ pub(crate) async fn get_issue_shared_files_impl(
     let parsed_issue_id_or_key = IssueIdOrKey::from_str(req.issue_id_or_key.trim())?;
 
     let client_guard = client.lock().await;
-
-    let issue = client_guard
-        .issue()
-        .get_issue(backlog_issue::GetIssueParams::new(
-            parsed_issue_id_or_key.clone(),
-        ))
-        .await?;
-
-    access_control
-        .check_project_access_by_id_async(&issue.project_id, &client_guard)
-        .await?;
+    fetch_checked_issue(&client_guard, &parsed_issue_id_or_key, access_control).await?;
 
     let shared_files = client_guard
         .issue()
@@ -328,21 +261,32 @@ pub(crate) async fn get_issue_shared_files_impl(
     Ok(shared_files)
 }
 
-/// Fetch issue and check project access
+/// Fetch an issue in a project the access control allows.
 async fn fetch_checked_issue(
     client: &BacklogApiClient,
-    issue_id_or_key: &str,
+    issue_id_or_key: &IssueIdOrKey,
     access_control: &AccessControl,
 ) -> Result<Issue> {
-    let parsed = IssueIdOrKey::from_str(issue_id_or_key.trim())?;
+    // A key names its project, so it is checked before the fetch: checking only the fetched
+    // issue answers "not found" or "denied", revealing which out-of-scope issues exist.
+    if let IssueIdOrKey::Key(key) = issue_id_or_key {
+        access_control
+            .check_project_access_by_key_async(key.project_key())
+            .await?;
+    }
     let issue = client
         .issue()
-        .get_issue(backlog_issue::GetIssueParams::new(parsed))
+        .get_issue(backlog_issue::GetIssueParams::new(issue_id_or_key.clone()))
         .await?;
+    // The key prefix is only the caller's claim; the issue's own project is authoritative.
     access_control
         .check_project_access_by_id_async(&issue.project_id, client)
         .await?;
     Ok(issue)
+}
+
+fn parse_issue_id_or_key(value: &str) -> Result<IssueIdOrKey> {
+    Ok(IssueIdOrKey::from_str(value.trim())?)
 }
 
 pub(crate) async fn get_related_issues_impl(
@@ -351,7 +295,12 @@ pub(crate) async fn get_related_issues_impl(
     access_control: &AccessControl,
 ) -> Result<RelatedIssueListResponse> {
     let client_guard = client.lock().await;
-    let issue = fetch_checked_issue(&client_guard, &req.issue_id_or_key, access_control).await?;
+    let issue = fetch_checked_issue(
+        &client_guard,
+        &parse_issue_id_or_key(&req.issue_id_or_key)?,
+        access_control,
+    )
+    .await?;
 
     let related = client_guard
         .issue()
@@ -384,9 +333,18 @@ pub(crate) async fn add_related_issue_impl(
     access_control: &AccessControl,
 ) -> Result<backlog_issue::RelatedIssue> {
     let client_guard = client.lock().await;
-    let issue = fetch_checked_issue(&client_guard, &req.issue_id_or_key, access_control).await?;
-    let target =
-        fetch_checked_issue(&client_guard, &req.target_issue_id_or_key, access_control).await?;
+    let issue = fetch_checked_issue(
+        &client_guard,
+        &parse_issue_id_or_key(&req.issue_id_or_key)?,
+        access_control,
+    )
+    .await?;
+    let target = fetch_checked_issue(
+        &client_guard,
+        &parse_issue_id_or_key(&req.target_issue_id_or_key)?,
+        access_control,
+    )
+    .await?;
 
     let related = client_guard
         .issue()
@@ -404,9 +362,18 @@ pub(crate) async fn remove_related_issue_impl(
     access_control: &AccessControl,
 ) -> Result<backlog_issue::RelatedIssue> {
     let client_guard = client.lock().await;
-    let issue = fetch_checked_issue(&client_guard, &req.issue_id_or_key, access_control).await?;
-    let related_issue =
-        fetch_checked_issue(&client_guard, &req.related_issue_id_or_key, access_control).await?;
+    let issue = fetch_checked_issue(
+        &client_guard,
+        &parse_issue_id_or_key(&req.issue_id_or_key)?,
+        access_control,
+    )
+    .await?;
+    let related_issue = fetch_checked_issue(
+        &client_guard,
+        &parse_issue_id_or_key(&req.related_issue_id_or_key)?,
+        access_control,
+    )
+    .await?;
 
     let related = client_guard
         .issue()
@@ -433,6 +400,10 @@ pub(crate) async fn add_issue_impl(
     let project_id = match &project_id_or_key {
         ProjectIdOrKey::Id(id) => *id,
         ProjectIdOrKey::Key(key) => {
+            // Checked before the lookup so that an out-of-scope key cannot be probed for existence.
+            access_control
+                .check_project_access_by_key_async(key)
+                .await?;
             let project = access_control
                 .project_cache()
                 .get_by_key(key, &client_guard)

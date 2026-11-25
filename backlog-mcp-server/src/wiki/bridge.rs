@@ -42,6 +42,11 @@ pub(crate) async fn get_wiki_list(
                 "Invalid project ID or key: {project_str}. Must be a numeric ID or valid project key.",
             )));
         };
+        // Checked before the search: the per-row check below alone would answer "no match" or
+        // "denied" for an out-of-scope project, revealing whether the keyword occurs there.
+        access_control
+            .check_project_access_id_or_key_async(&project_id_or_key, client)
+            .await?;
         params = params.project_id_or_key(project_id_or_key);
     }
 

@@ -8,6 +8,8 @@ pub mod git;
 pub mod issue;
 pub mod project;
 pub(crate) mod project_cache;
+#[cfg(test)]
+mod scope_tests;
 mod server;
 pub mod user;
 mod util;
