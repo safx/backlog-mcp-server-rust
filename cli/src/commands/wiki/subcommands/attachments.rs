@@ -1,4 +1,4 @@
-use crate::commands::common::CliResult;
+use crate::commands::{attachment_download::save_attachment, common::CliResult};
 use anyhow::Context;
 use backlog_api_client::client::BacklogApiClient;
 use backlog_core::identifier::{AttachmentId, Identifier, WikiAttachmentId, WikiId};
@@ -57,8 +57,7 @@ pub(crate) async fn download_attachment(
         ))
         .await?;
 
-    let filename = output.unwrap_or(downloaded_file.filename.clone());
-    tokio::fs::write(&filename, &downloaded_file.bytes).await?;
+    let filename = save_attachment(&downloaded_file, output).await?;
 
     println!("✅ Successfully downloaded to: {filename}");
     println!("   Content-Type: {}", downloaded_file.content_type);
