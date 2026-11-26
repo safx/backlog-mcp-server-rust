@@ -112,7 +112,7 @@ pub enum DocumentCommands {
         /// Attachment ID
         #[clap(name = "ATTACHMENT_ID")]
         attachment_id: u32,
-        /// Output file path (if not specified, use original filename)
+        /// Output path to create or overwrite. Defaults to a new file with the attachment's name.
         #[clap(short, long)]
         output: Option<String>,
     },

@@ -1,5 +1,8 @@
 pub mod common;
 
+#[cfg(any(feature = "document", feature = "wiki"))]
+mod attachment_download;
+
 #[cfg(feature = "project")]
 pub mod activity;
 
