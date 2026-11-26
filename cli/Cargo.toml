@@ -34,9 +34,10 @@ serde_json = { workspace = true }
 thiserror = { workspace = true }
 prettytable-rs = "0.10"
 anyhow = "1"
+tempfile = { workspace = true, optional = true }
 
 [dev-dependencies]
-tempfile = "3.2"
+tempfile = { workspace = true }
 wiremock = { workspace = true }
 
 [features]
@@ -46,9 +47,9 @@ issue = ["backlog-api-client/issue"]
 project = ["backlog-api-client/project"]
 space = ["backlog-api-client/space"]
 user = ["backlog-api-client/user"]
-document = ["backlog-api-client/document"]
+document = ["backlog-api-client/document", "dep:tempfile"]
 file = ["backlog-api-client/file"]
-wiki = ["backlog-api-client/wiki"]
+wiki = ["backlog-api-client/wiki", "dep:tempfile"]
 activity = ["backlog-api-client/activity"]
 team = ["backlog-api-client/team"]
 star = ["backlog-api-client/star"]

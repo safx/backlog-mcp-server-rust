@@ -1,4 +1,4 @@
-use crate::commands::common::CliResult;
+use crate::commands::{attachment_download::save_attachment, common::CliResult};
 use anyhow::Context;
 use backlog_api_client::client::BacklogApiClient;
 use backlog_core::ProjectIdOrKey;
@@ -274,9 +274,7 @@ pub(crate) async fn download(
 
     let downloaded_file = client.document().download_attachment(params).await?;
 
-    let output_path = output.unwrap_or_else(|| downloaded_file.filename.clone());
-
-    std::fs::write(&output_path, &downloaded_file.bytes)?;
+    let output_path = save_attachment(&downloaded_file, output).await?;
     println!("✅ Downloaded to: {}", output_path);
     println!("   Size: {} bytes", downloaded_file.bytes.len());
     println!("   Content-Type: {}", downloaded_file.content_type);
