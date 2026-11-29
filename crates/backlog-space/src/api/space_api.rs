@@ -1,5 +1,5 @@
 use backlog_api_core::Result;
-use client::Client;
+use backlog_client::Client;
 
 use crate::api::{
     GetLicenceParams, GetLicenceResponse, GetSpaceDiskUsageParams, GetSpaceDiskUsageResponse,

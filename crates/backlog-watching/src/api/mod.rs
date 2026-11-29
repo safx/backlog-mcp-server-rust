@@ -1,4 +1,6 @@
+#[cfg(feature = "client")]
 mod watching_api;
+#[cfg(feature = "client")]
 pub use watching_api::WatchingApi;
 
 mod get_watching;

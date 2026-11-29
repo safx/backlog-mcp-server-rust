@@ -1,3 +1,5 @@
+#![cfg(feature = "client")]
+
 mod common;
 use backlog_core::{IssueKey, identifier::Identifier};
 use common::{

@@ -1,5 +1,8 @@
+#![cfg(feature = "client")]
+
 #[cfg(all(test, feature = "writable"))]
 mod custom_field_integration_tests {
+    use backlog_client::test_utils::setup_client;
     use backlog_core::IssueKey;
     use backlog_core::identifier::{
         CustomFieldId, CustomFieldItemId, IssueTypeId, PriorityId, ProjectId,
@@ -7,7 +10,6 @@ mod custom_field_integration_tests {
     use backlog_issue::api::{AddIssueParamsBuilder, IssueApi, UpdateIssueParamsBuilder};
     use backlog_issue::models::CustomFieldInput;
     use chrono::NaiveDate;
-    use client::test_utils::setup_client;
     use std::collections::HashMap;
     use wiremock::{Mock, MockServer, ResponseTemplate, matchers::*};
 

@@ -1,5 +1,5 @@
 use backlog_api_core::IntoUploadRequest;
-use client::Client;
+use backlog_client::Client;
 use std::fs;
 use std::path::PathBuf;
 use tempfile::NamedTempFile;

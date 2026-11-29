@@ -39,4 +39,8 @@ impl IntoRequest for AddDocumentTagParams {
     fn to_form(&self) -> impl Serialize {
         Vec::<(String, String)>::from(self)
     }
+
+    fn validate_request(&self) -> backlog_api_core::Result<()> {
+        Ok(self.validate()?)
+    }
 }

@@ -1,6 +1,6 @@
 use super::{GetFileParams, GetSharedFilesListParams, GetSharedFilesListResponse};
 use backlog_api_core::Result;
-use client::{Client, DownloadedFile};
+use backlog_client::{Client, DownloadedFile};
 
 pub struct FileApi(Client);
 

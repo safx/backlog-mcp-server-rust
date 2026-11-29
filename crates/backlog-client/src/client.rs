@@ -1,14 +1,13 @@
 use backlog_api_core::{
-    BacklogApiErrorResponse, Error as ApiError, IntoDownloadRequest, IntoRequest,
-    IntoUploadRequest, Result, bytes, join_api_path,
+    API_KEY_HEADER, DownloadedFile, Error as ApiError, IntoDownloadRequest, IntoRequest,
+    IntoUploadRequest, Result, error_from_status, join_api_path, parse_download_response,
+    parse_no_content_response,
 };
-use reqwest::header::{CONTENT_DISPOSITION, CONTENT_TYPE, LOCATION};
+use reqwest::header::LOCATION;
 use std::time::Duration;
 use tokio::fs;
 use url::Url;
 
-/// Header that carries the API key (https://developer.nulab.com/ja/docs/backlog/auth/).
-const API_KEY_HEADER: &str = "backlog-api-key";
 /// Same limit as reqwest's default policy.
 const MAX_REDIRECTS: usize = 10;
 
@@ -67,26 +66,7 @@ async fn error_for_status(response: reqwest::Response) -> Result<reqwest::Respon
         .text()
         .await
         .unwrap_or_else(|e| format!("Failed to read error body: {e}"));
-
-    match serde_json::from_str::<BacklogApiErrorResponse>(&error_body_text) {
-        Ok(parsed_errors) => {
-            let summary = parsed_errors
-                .errors
-                .iter()
-                .map(|e| e.message.clone())
-                .collect::<Vec<String>>()
-                .join("; ");
-            Err(ApiError::HttpStatus {
-                status,
-                errors: parsed_errors.errors,
-                errors_summary: summary,
-            })
-        }
-        Err(_) => Err(ApiError::UnparseableErrorResponse {
-            status,
-            body: error_body_text,
-        }),
-    }
+    Err(error_from_status(status, error_body_text))
 }
 
 /// A trait for converting HTTP responses into different output types
@@ -130,14 +110,6 @@ where
     }
 }
 
-/// A type that represents a downloaded file's metadata and content.
-#[derive(Debug, Clone)]
-pub struct DownloadedFile {
-    pub filename: String,
-    pub content_type: String,
-    pub bytes: bytes::Bytes,
-}
-
 /// A marker type to indicate file download response
 #[derive(Debug)]
 pub struct FileResponse;
@@ -150,19 +122,16 @@ impl IntoResponse for NoContentResponse {
     type Output = ();
 
     async fn from_response(self, response: reqwest::Response) -> Result<Self::Output> {
-        match response.status() {
-            reqwest::StatusCode::NO_CONTENT => Ok(()),
-            status => {
-                let error_body = response
-                    .text()
-                    .await
-                    .unwrap_or_else(|e| format!("Failed to read error body: {e}"));
-                Err(ApiError::UnexpectedStatus {
-                    status: status.as_u16(),
-                    body: error_body,
-                })
-            }
-        }
+        let status = response.status().as_u16();
+        let body = if response.status() == reqwest::StatusCode::NO_CONTENT {
+            String::new()
+        } else {
+            response
+                .text()
+                .await
+                .unwrap_or_else(|e| format!("Failed to read error body: {e}"))
+        };
+        parse_no_content_response(status, body.as_bytes())
     }
 }
 
@@ -170,40 +139,10 @@ impl IntoResponse for FileResponse {
     type Output = DownloadedFile;
 
     async fn from_response(self, response: reqwest::Response) -> Result<Self::Output> {
+        let status = response.status().as_u16();
         let headers = response.headers().clone();
-        let bytes_content = response.bytes().await.map_err(ApiError::from)?;
-
-        // Extract filename from Content-Disposition
-        let filename = headers
-            .get(CONTENT_DISPOSITION)
-            .and_then(|value| value.to_str().ok())
-            .and_then(|value| {
-                // Simple parser for `filename="name.ext"` or `filename*=UTF-8''name.ext`
-                if let Some(start) = value.find("filename=\"") {
-                    let remainder = &value[start + 10..];
-                    remainder.find('"').map(|end| remainder[..end].to_string())
-                } else if let Some(start) = value.find("filename*=UTF-8''") {
-                    let remainder = &value[start + 17..];
-                    // This doesn't handle URL decoding, but it's a start
-                    Some(remainder.to_string())
-                } else {
-                    None
-                }
-            })
-            .unwrap_or_else(|| "downloaded_file".to_string()); // Default filename
-
-        // Extract Content-Type
-        let content_type = headers
-            .get(CONTENT_TYPE)
-            .and_then(|value| value.to_str().ok())
-            .unwrap_or("application/octet-stream") // Default content type
-            .to_string();
-
-        Ok(DownloadedFile {
-            filename,
-            content_type,
-            bytes: bytes_content,
-        })
+        let bytes = response.bytes().await.map_err(ApiError::from)?;
+        parse_download_response(status, &headers, bytes)
     }
 }
 

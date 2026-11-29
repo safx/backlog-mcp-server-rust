@@ -96,6 +96,15 @@ impl IntoRequest for ListDocumentsParams {
     }
 
     fn to_query(&self) -> impl Serialize {
-        <Vec<(String, String)>>::from(self)
+        let mut query = <Vec<(String, String)>>::from(self);
+        // Backlog requires `offset` on this endpoint, even for the first page.
+        if self.offset.is_none() {
+            query.push(("offset".to_string(), "0".to_string()));
+        }
+        query
+    }
+
+    fn validate_request(&self) -> backlog_api_core::Result<()> {
+        Ok(self.validate()?)
     }
 }

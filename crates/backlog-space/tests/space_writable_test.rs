@@ -1,7 +1,9 @@
+#![cfg(feature = "client")]
+
 #[cfg(feature = "writable")]
 mod writable_tests {
+    use backlog_client::test_utils::setup_client;
     use backlog_space::api::{SpaceApi, UpdateSpaceNotificationParams, UploadAttachmentParams};
-    use client::test_utils::setup_client;
     use std::fs;
     use std::path::PathBuf;
     use tempfile::NamedTempFile;

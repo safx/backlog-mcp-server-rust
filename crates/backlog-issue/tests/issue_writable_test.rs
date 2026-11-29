@@ -1,3 +1,5 @@
+#![cfg(feature = "client")]
+
 mod common;
 
 #[cfg(feature = "writable")]
@@ -7,6 +9,7 @@ mod writable_tests {
     };
 
     use backlog_api_core::bytes::Bytes;
+    use backlog_client::test_utils::setup_client;
     use backlog_core::identifier::{
         AttachmentId, CommentId, Identifier, IssueId, SharedFileId, UserId,
     };
@@ -19,7 +22,6 @@ mod writable_tests {
         UpdateCommentParams,
     };
     use chrono::{TimeZone, Utc};
-    use client::test_utils::setup_client;
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 

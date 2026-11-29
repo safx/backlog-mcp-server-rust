@@ -14,7 +14,7 @@ use super::{
 };
 use crate::models::DocumentDetail;
 use backlog_api_core::Result;
-use client::{Client, DownloadedFile};
+use backlog_client::{Client, DownloadedFile};
 
 pub struct DocumentApi(Client);
 
@@ -28,10 +28,8 @@ impl DocumentApi {
     /// Corresponds to `GET /api/v2/documents`.
     pub async fn list_documents(
         &self,
-        mut params: ListDocumentsParams,
+        params: ListDocumentsParams,
     ) -> Result<ListDocumentsResponse> {
-        params.validate()?;
-        params.offset.get_or_insert(0);
         self.0.execute(params).await
     }
 
@@ -49,7 +47,6 @@ impl DocumentApi {
         &self,
         params: AddDocumentTagParams,
     ) -> Result<AddDocumentTagResponse> {
-        params.validate()?;
         self.0.execute(params).await
     }
 
@@ -59,7 +56,6 @@ impl DocumentApi {
         &self,
         params: RemoveDocumentTagParams,
     ) -> Result<RemoveDocumentTagResponse> {
-        params.validate()?;
         self.0.execute_no_content(params).await
     }
 

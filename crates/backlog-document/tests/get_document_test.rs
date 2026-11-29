@@ -1,3 +1,5 @@
+#![cfg(feature = "client")]
+
 mod common;
 use common::setup_document_api;
 

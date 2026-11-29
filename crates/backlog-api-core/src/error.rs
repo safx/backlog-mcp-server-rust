@@ -7,7 +7,9 @@ use thiserror::Error;
 /// This enum covers all possible errors that can occur when interacting with the Backlog API,
 /// including HTTP errors, JSON parsing errors, validation errors, and API-specific errors.
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum Error {
+    #[cfg(feature = "reqwest")]
     #[error("HTTP error: {0}")]
     Http(#[from] reqwest::Error),
 

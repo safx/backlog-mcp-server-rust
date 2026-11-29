@@ -13,8 +13,10 @@ mod get_watching_list;
 mod mark_notification_as_read;
 #[cfg(feature = "writable")]
 mod reset_unread_notification_count;
+#[cfg(feature = "client")]
 mod user_api;
 
+#[cfg(feature = "client")]
 pub use user_api::UserApi;
 
 pub use get_notification_count::{GetNotificationCountParams, GetNotificationCountResponse};

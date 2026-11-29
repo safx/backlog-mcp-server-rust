@@ -1,5 +1,7 @@
 // Main API struct
+#[cfg(feature = "client")]
 mod document_api;
+#[cfg(feature = "client")]
 pub use document_api::DocumentApi;
 
 // Read-only API modules

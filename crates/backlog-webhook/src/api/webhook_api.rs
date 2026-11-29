@@ -9,8 +9,8 @@ use crate::api::update_webhook::{
     UpdateWebhookParams, UpdateWebhookParamsBuilder, UpdateWebhookResponse,
 };
 use backlog_api_core::Result;
+use backlog_client::Client;
 use backlog_core::{ProjectIdOrKey, id::WebhookId};
-use client::Client;
 
 #[derive(Debug, Clone)]
 pub struct WebhookApi(Client);

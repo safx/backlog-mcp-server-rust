@@ -10,8 +10,8 @@ keywords = ["backlog", "api", "rate-limit"]
 categories = ["api-bindings"]
 
 [dependencies]
-backlog-api-core = { path = "../backlog-api-core" }
-client = { path = "../client" }
+backlog-api-core = { path = "../backlog-api-core", default-features = false }
+backlog-client = { path = "../backlog-client", optional = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 
@@ -19,3 +19,9 @@ serde_json = { workspace = true }
 tokio = { workspace = true }
 wiremock = { workspace = true }
 backlog-api-client = { path = "../backlog-api-client", features = ["rate-limit"] }
+
+[features]
+default = ["client"]
+# `RateLimitApi`, which sends requests with `backlog-client`. Without it, the crate provides the
+# parameter and response types for `IntoRequest::to_http_request` and `parse_response`.
+client = ["dep:backlog-client"]

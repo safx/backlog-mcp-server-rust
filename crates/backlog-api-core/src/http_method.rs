@@ -9,15 +9,15 @@ pub enum HttpMethod {
 }
 
 impl HttpMethod {
-    /// Convert to reqwest::Method
+    /// Convert to http::Method, which reqwest re-exports as reqwest::Method
     /// This is intentionally not a From implementation to keep it internal
-    pub(crate) fn to_reqwest(self) -> reqwest::Method {
+    pub(crate) fn to_http_method(self) -> http::Method {
         match self {
-            HttpMethod::Get => reqwest::Method::GET,
-            HttpMethod::Post => reqwest::Method::POST,
-            HttpMethod::Put => reqwest::Method::PUT,
-            HttpMethod::Patch => reqwest::Method::PATCH,
-            HttpMethod::Delete => reqwest::Method::DELETE,
+            HttpMethod::Get => http::Method::GET,
+            HttpMethod::Post => http::Method::POST,
+            HttpMethod::Put => http::Method::PUT,
+            HttpMethod::Patch => http::Method::PATCH,
+            HttpMethod::Delete => http::Method::DELETE,
         }
     }
 }
@@ -27,46 +27,46 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_to_reqwest_get() {
+    fn test_to_http_method_get() {
         assert_eq!(
-            HttpMethod::Get.to_reqwest(),
-            reqwest::Method::GET,
+            HttpMethod::Get.to_http_method(),
+            http::Method::GET,
             "GET should convert correctly"
         );
     }
 
     #[test]
-    fn test_to_reqwest_post() {
+    fn test_to_http_method_post() {
         assert_eq!(
-            HttpMethod::Post.to_reqwest(),
-            reqwest::Method::POST,
+            HttpMethod::Post.to_http_method(),
+            http::Method::POST,
             "POST should convert correctly"
         );
     }
 
     #[test]
-    fn test_to_reqwest_put() {
+    fn test_to_http_method_put() {
         assert_eq!(
-            HttpMethod::Put.to_reqwest(),
-            reqwest::Method::PUT,
+            HttpMethod::Put.to_http_method(),
+            http::Method::PUT,
             "PUT should convert correctly"
         );
     }
 
     #[test]
-    fn test_to_reqwest_patch() {
+    fn test_to_http_method_patch() {
         assert_eq!(
-            HttpMethod::Patch.to_reqwest(),
-            reqwest::Method::PATCH,
+            HttpMethod::Patch.to_http_method(),
+            http::Method::PATCH,
             "PATCH should convert correctly"
         );
     }
 
     #[test]
-    fn test_to_reqwest_delete() {
+    fn test_to_http_method_delete() {
         assert_eq!(
-            HttpMethod::Delete.to_reqwest(),
-            reqwest::Method::DELETE,
+            HttpMethod::Delete.to_http_method(),
+            http::Method::DELETE,
             "DELETE should convert correctly"
         );
     }

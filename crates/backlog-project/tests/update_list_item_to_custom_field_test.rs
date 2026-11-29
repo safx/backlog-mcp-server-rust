@@ -1,11 +1,13 @@
+#![cfg(feature = "client")]
+
 #[cfg(all(test, feature = "writable"))]
 mod tests {
+    use backlog_client::Client;
     use backlog_core::{
         ProjectKey,
         identifier::{CustomFieldId, CustomFieldItemId, Identifier},
     };
     use backlog_project::{ProjectApi, UpdateListItemToCustomFieldParams};
-    use client::Client;
     use std::str::FromStr;
     use wiremock::matchers::{body_string_contains, method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};

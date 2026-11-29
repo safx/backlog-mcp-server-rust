@@ -8,6 +8,7 @@ mod get_wiki_list;
 mod get_wiki_shared_file_list;
 mod get_wiki_stars;
 mod get_wiki_tag_list;
+#[cfg(feature = "client")]
 mod wiki_api;
 
 #[cfg(feature = "writable")]
@@ -64,4 +65,5 @@ pub use unlink_shared_file_from_wiki::{
 #[cfg(feature = "writable")]
 pub use update_wiki::{UpdateWikiParams, UpdateWikiResponse};
 
+#[cfg(feature = "client")]
 pub use wiki_api::WikiApi;

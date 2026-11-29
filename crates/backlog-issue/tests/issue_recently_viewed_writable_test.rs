@@ -1,3 +1,5 @@
+#![cfg(feature = "client")]
+
 #[cfg(feature = "writable")]
 use backlog_issue::AddRecentlyViewedIssueParams;
 use serde_json::json;

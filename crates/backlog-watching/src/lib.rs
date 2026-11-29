@@ -1,6 +1,7 @@
 pub mod api;
 pub mod models;
 
+#[cfg(feature = "client")]
 pub use api::WatchingApi;
 pub use models::{
     GetWatchingCountResponse, GetWatchingListResponse, Watching, WatchingCount, WatchingType,

@@ -1,5 +1,5 @@
+use backlog_client::test_utils::setup_client;
 use backlog_space::api::SpaceApi;
-use client::test_utils::setup_client;
 use wiremock::MockServer;
 
 /// Common test setup function to create SpaceApi with mocked client

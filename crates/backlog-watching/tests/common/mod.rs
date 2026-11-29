@@ -1,5 +1,5 @@
+use backlog_client::test_utils::setup_client;
 use backlog_watching::WatchingApi;
-use client::test_utils::setup_client;
 use wiremock::MockServer;
 
 pub async fn setup_watching_api(mock_server: &MockServer) -> WatchingApi {

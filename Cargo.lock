@@ -141,9 +141,9 @@ name = "backlog-activity"
 version = "0.1.0"
 dependencies = [
  "backlog-api-core",
+ "backlog-client",
  "backlog-core",
  "chrono",
- "client",
  "serde",
  "serde_json",
  "tokio",
@@ -156,6 +156,7 @@ version = "0.1.0"
 dependencies = [
  "backlog-activity",
  "backlog-api-core",
+ "backlog-client",
  "backlog-core",
  "backlog-document",
  "backlog-domain-models",
@@ -172,7 +173,6 @@ dependencies = [
  "backlog-webhook",
  "backlog-wiki",
  "chrono",
- "client",
  "serde_json",
  "tokio",
  "url",
@@ -187,6 +187,7 @@ dependencies = [
  "bytes",
  "derive_builder",
  "form_urlencoded",
+ "http",
  "reqwest",
  "serde",
  "serde_json",
@@ -204,6 +205,20 @@ dependencies = [
  "quote",
  "syn 3.0.6",
  "trybuild",
+]
+
+[[package]]
+name = "backlog-client"
+version = "0.1.0"
+dependencies = [
+ "backlog-api-core",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "url",
+ "wiremock",
 ]
 
 [[package]]
@@ -225,9 +240,9 @@ version = "0.1.0"
 dependencies = [
  "backlog-api-core",
  "backlog-api-macros",
+ "backlog-client",
  "backlog-core",
  "chrono",
- "client",
  "derive_builder",
  "reqwest",
  "schemars",
@@ -255,10 +270,10 @@ name = "backlog-file"
 version = "0.1.0"
 dependencies = [
  "backlog-api-core",
+ "backlog-client",
  "backlog-core",
  "backlog-domain-models",
  "chrono",
- "client",
  "derive_builder",
  "percent-encoding",
  "schemars",
@@ -274,9 +289,9 @@ version = "0.1.0"
 dependencies = [
  "backlog-api-core",
  "backlog-api-macros",
+ "backlog-client",
  "backlog-core",
  "chrono",
- "client",
  "derive_builder",
  "schemars",
  "serde",
@@ -292,10 +307,10 @@ version = "0.1.0"
 dependencies = [
  "backlog-api-core",
  "backlog-api-macros",
+ "backlog-client",
  "backlog-core",
  "backlog-domain-models",
  "chrono",
- "client",
  "criterion",
  "derive_builder",
  "schemars",
@@ -312,12 +327,12 @@ version = "0.1.0"
 dependencies = [
  "backlog-api-core",
  "backlog-api-macros",
+ "backlog-client",
  "backlog-core",
  "backlog-domain-models",
  "backlog-issue",
  "backlog-space",
  "chrono",
- "client",
  "derive_builder",
  "schemars",
  "serde",
@@ -332,7 +347,7 @@ version = "0.1.0"
 dependencies = [
  "backlog-api-client",
  "backlog-api-core",
- "client",
+ "backlog-client",
  "serde",
  "serde_json",
  "tokio",
@@ -345,9 +360,9 @@ version = "0.1.0"
 dependencies = [
  "backlog-api-core",
  "backlog-api-macros",
+ "backlog-client",
  "backlog-core",
  "chrono",
- "client",
  "derive_builder",
  "regex",
  "serde",
@@ -362,8 +377,8 @@ name = "backlog-star"
 version = "0.1.0"
 dependencies = [
  "backlog-api-core",
+ "backlog-client",
  "backlog-core",
- "client",
  "serde",
  "tokio",
  "wiremock",
@@ -375,9 +390,9 @@ version = "0.1.0"
 dependencies = [
  "backlog-api-client",
  "backlog-api-core",
+ "backlog-client",
  "backlog-core",
  "chrono",
- "client",
  "pretty_assertions",
  "serde",
  "serde_json",
@@ -391,12 +406,12 @@ version = "0.1.0"
 dependencies = [
  "backlog-api-core",
  "backlog-api-macros",
+ "backlog-client",
  "backlog-core",
  "backlog-domain-models",
  "backlog-issue",
  "backlog-watching",
  "chrono",
- "client",
  "derive_builder",
  "serde",
  "serde_json",
@@ -409,10 +424,10 @@ name = "backlog-watching"
 version = "0.1.0"
 dependencies = [
  "backlog-api-core",
+ "backlog-client",
  "backlog-core",
  "backlog-issue",
  "chrono",
- "client",
  "serde",
  "serde_json",
  "tokio",
@@ -425,9 +440,9 @@ version = "0.1.0"
 dependencies = [
  "backlog-api-core",
  "backlog-api-macros",
+ "backlog-client",
  "backlog-core",
  "chrono",
- "client",
  "derive_builder",
  "schemars",
  "serde",
@@ -442,11 +457,11 @@ version = "0.1.0"
 dependencies = [
  "backlog-api-core",
  "backlog-api-macros",
+ "backlog-client",
  "backlog-core",
  "backlog-domain-models",
  "backlog-file",
  "chrono",
- "client",
  "derive_builder",
  "schemars",
  "serde",
@@ -644,20 +659,6 @@ name = "clap_lex"
 version = "1.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1c133bc6a41be0d194c306b5506d15e6feeea7b1d6604bd3f8310dfb2ca96486"
-
-[[package]]
-name = "client"
-version = "0.1.0"
-dependencies = [
- "backlog-api-core",
- "reqwest",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "url",
- "wiremock",
-]
 
 [[package]]
 name = "cmake"

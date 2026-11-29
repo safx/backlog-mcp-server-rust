@@ -1,7 +1,10 @@
+#![cfg(feature = "client")]
+
 #[cfg(feature = "writable")]
 mod writable_tests {
 
     use backlog_api_core::Error as ApiError;
+    use backlog_client::test_utils::setup_client;
     use backlog_core::{
         ProjectKey, Role, TextFormattingRule, User,
         identifier::{CategoryId, IssueTypeId, MilestoneId, ProjectId, StatusId, UserId},
@@ -16,7 +19,6 @@ mod writable_tests {
     };
     use backlog_project::{Category, IssueType, Milestone, Status};
     use chrono::TimeZone;
-    use client::test_utils::setup_client;
     use std::str::FromStr;
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
