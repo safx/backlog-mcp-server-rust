@@ -1,3 +1,5 @@
+#![cfg(feature = "client")]
+
 #[cfg(test)]
 mod tests {
     #[cfg(feature = "writable")]
@@ -8,7 +10,7 @@ mod tests {
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     async fn setup_project_api(mock_server: &MockServer) -> backlog_project::ProjectApi {
-        let client = client::test_utils::setup_client(mock_server).await;
+        let client = backlog_client::test_utils::setup_client(mock_server).await;
         backlog_project::ProjectApi::new(client)
     }
 

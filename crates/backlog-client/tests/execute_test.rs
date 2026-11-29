@@ -1,5 +1,5 @@
 use backlog_api_core::{HttpMethod, IntoDownloadRequest, IntoRequest};
-use client::Client;
+use backlog_client::Client;
 use serde::{Deserialize, Serialize};
 use wiremock::{
     Mock, MockServer, ResponseTemplate,

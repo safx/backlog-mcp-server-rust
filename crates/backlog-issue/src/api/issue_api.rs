@@ -1,5 +1,5 @@
 use backlog_api_core::Result;
-use client::{Client, DownloadedFile};
+use backlog_client::{Client, DownloadedFile};
 
 #[cfg(feature = "writable")]
 use super::{

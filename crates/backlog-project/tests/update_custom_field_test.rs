@@ -1,6 +1,9 @@
+#![cfg(feature = "client")]
+
 #[cfg(feature = "writable")]
 mod update_custom_field_tests {
     use backlog_api_core::Error as ApiError;
+    use backlog_client::test_utils::setup_client;
     use backlog_core::{
         Date, ProjectKey,
         identifier::{CustomFieldId, IssueTypeId, ProjectId},
@@ -8,7 +11,6 @@ mod update_custom_field_tests {
     use backlog_domain_models::{CustomFieldSettings, InitialDate};
     use backlog_project::api::{ProjectApi, UpdateCustomFieldParams};
     use chrono::NaiveDate;
-    use client::test_utils::setup_client;
     use std::str::FromStr;
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};

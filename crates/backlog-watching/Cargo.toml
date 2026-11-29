@@ -10,19 +10,22 @@ keywords = ["backlog", "api", "watching"]
 categories = ["api-bindings"]
 
 [dependencies]
-backlog-api-core = { path = "../backlog-api-core" }
+backlog-api-core = { path = "../backlog-api-core", default-features = false }
 backlog-core = { path = "../backlog-core" }
-backlog-issue = { path = "../backlog-issue" }
-client = { path = "../client" }
+backlog-issue = { path = "../backlog-issue", default-features = false }
+backlog-client = { path = "../backlog-client", optional = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
 
 [dev-dependencies]
-client = { path = "../client", features = ["test-utils"] }
+backlog-client = { path = "../backlog-client", features = ["test-utils"] }
 wiremock = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 
 [features]
-default = []
+default = ["client"]
+# `WatchingApi`, which sends requests with `backlog-client`. Without it, the crate provides the
+# parameter and response types for `IntoRequest::to_http_request` and `parse_response`.
+client = ["dep:backlog-client"]
 writable = []

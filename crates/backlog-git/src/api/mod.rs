@@ -7,6 +7,7 @@ mod get_pull_request_count;
 mod get_pull_request_list;
 mod get_repository;
 mod get_repository_list;
+#[cfg(feature = "client")]
 mod git_api;
 
 #[cfg(feature = "writable")]
@@ -55,4 +56,5 @@ pub use update_pull_request_comment::{
     UpdatePullRequestCommentParams, UpdatePullRequestCommentResponse,
 };
 
+#[cfg(feature = "client")]
 pub use git_api::GitApi;

@@ -1,3 +1,5 @@
+#![cfg(feature = "client")]
+
 mod common;
 
 #[cfg(test)]

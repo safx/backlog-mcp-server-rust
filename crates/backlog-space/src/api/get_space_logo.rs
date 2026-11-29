@@ -1,5 +1,5 @@
+use backlog_api_core::DownloadedFile;
 use backlog_api_core::IntoDownloadRequest;
-use client::DownloadedFile;
 use serde::Serialize;
 
 /// Response type for getting space logo

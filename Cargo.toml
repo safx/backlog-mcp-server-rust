@@ -5,7 +5,7 @@ members = [
     "backlog-mcp-server",
     "crates/backlog-api-client",
     "crates/backlog-api-macros",
-    "crates/client",
+    "crates/backlog-client",
     "crates/backlog-core",
     "crates/backlog-api-core",
     "crates/backlog-domain-models",
@@ -41,5 +41,6 @@ wiremock = "0.6.4"
 base64 = "0.22"
 serde_urlencoded = "0.7"
 form_urlencoded = "1.2"
+http = "1"
 tempfile = "3.20"
 pretty_assertions = "1.4"

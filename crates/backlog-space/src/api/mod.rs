@@ -4,12 +4,14 @@ pub mod get_space_disk_usage;
 pub mod get_space_logo;
 pub mod get_space_notification;
 pub mod get_space_recent_updates;
+#[cfg(feature = "client")]
 mod space_api;
 #[cfg(feature = "writable")]
 mod update_space_notification;
 #[cfg(feature = "writable")]
 mod upload_attachment;
 
+#[cfg(feature = "client")]
 pub use space_api::SpaceApi;
 
 pub use get_licence::{GetLicenceParams, GetLicenceResponse};

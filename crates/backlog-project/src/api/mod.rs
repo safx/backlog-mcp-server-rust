@@ -34,6 +34,7 @@ mod get_project_user_list;
 mod get_recently_viewed_projects;
 mod get_resolution_list;
 mod get_status_list;
+#[cfg(feature = "client")]
 mod project_api;
 mod update_category;
 mod update_custom_field;
@@ -111,6 +112,7 @@ pub use delete_status::DeleteStatusResponse;
 
 pub use get_priority_list::{GetPriorityListParams, GetPriorityListResponse};
 pub use get_project_icon::GetProjectIconParams;
+#[cfg(feature = "client")]
 pub use project_api::ProjectApi;
 #[cfg(feature = "writable")]
 pub use update_status_order::UpdateStatusOrderParams;

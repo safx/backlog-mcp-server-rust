@@ -1,4 +1,4 @@
-use client::Client;
+use backlog_client::Client;
 
 #[cfg(feature = "writable")]
 use backlog_api_core::Result;

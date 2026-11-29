@@ -1,5 +1,5 @@
 use backlog_api_core::Result;
-use client::Client;
+use backlog_client::Client;
 
 use super::{
     DownloadPullRequestAttachmentParams, DownloadPullRequestAttachmentResponse,
@@ -30,7 +30,7 @@ impl GitApi {
     ///
     /// # Arguments
     ///
-    /// * `client` - An instance of the generic `client::Client`.
+    /// * `client` - An instance of the generic `backlog_client::Client`.
     pub fn new(client: Client) -> Self {
         Self(client)
     }

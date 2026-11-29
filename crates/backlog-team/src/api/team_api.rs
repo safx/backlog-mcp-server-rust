@@ -2,7 +2,7 @@ use crate::api::{
     GetTeamIconParams, GetTeamParams, GetTeamResponse, ListTeamsParams, ListTeamsResponse,
 };
 use backlog_api_core::Result;
-use client::{Client, DownloadedFile};
+use backlog_client::{Client, DownloadedFile};
 
 /// Team API client for interacting with Backlog team endpoints.
 pub struct TeamApi(Client);

@@ -1,6 +1,6 @@
 use backlog_api_core::Result;
+use backlog_client::Client;
 use backlog_core::identifier::ActivityId;
-use client::Client;
 
 use super::get_activity::{GetActivityParams, GetActivityResponse};
 

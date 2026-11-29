@@ -1,5 +1,5 @@
 [package]
-name = "client"
+name = "backlog-client"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,7 +9,7 @@ writable = []
 test-utils = ["dep:wiremock"]
 
 [dependencies]
-backlog-api-core = { path = "../backlog-api-core" }
+backlog-api-core = { path = "../backlog-api-core", features = ["reqwest"] }
 reqwest = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

@@ -1,3 +1,5 @@
+#![cfg(feature = "client")]
+
 use backlog_project::GetRecentlyViewedProjectsParamsBuilder;
 use serde_json::json;
 use wiremock::matchers::{method, path, query_param};

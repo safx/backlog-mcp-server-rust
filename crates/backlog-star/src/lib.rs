@@ -1,5 +1,6 @@
 pub mod api;
 
+#[cfg(feature = "client")]
 pub use api::StarApi;
 
 #[cfg(feature = "writable")]

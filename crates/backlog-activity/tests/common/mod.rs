@@ -1,5 +1,5 @@
 use backlog_activity::ActivityApi;
-use client::Client;
+use backlog_client::Client;
 use wiremock::MockServer;
 
 pub async fn setup_activity_api(mock_server: &MockServer) -> ActivityApi {

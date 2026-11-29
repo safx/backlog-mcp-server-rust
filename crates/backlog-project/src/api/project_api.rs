@@ -1,7 +1,7 @@
 use backlog_api_core::Result;
+use backlog_client::Client;
 #[cfg(feature = "writable")]
 use backlog_domain_models::Milestone;
-use client::Client;
 
 use crate::api::{
     GetCategoryListParams, GetCategoryListResponse, GetCustomFieldListParams,

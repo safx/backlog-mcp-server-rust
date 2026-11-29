@@ -1,11 +1,13 @@
+#![cfg(feature = "client")]
+
 #[cfg(feature = "writable")]
 mod add_list_item_to_custom_field_tests {
+    use backlog_client::test_utils::setup_client;
     use backlog_core::{
         ProjectKey,
         identifier::{CustomFieldId, Identifier, ProjectId},
     };
     use backlog_project::{AddListItemToCustomFieldParams, ProjectApi};
-    use client::test_utils::setup_client;
     use std::str::FromStr;
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};

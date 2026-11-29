@@ -1,3 +1,5 @@
+#![cfg(feature = "client")]
+
 #[cfg(feature = "writable")]
 mod common;
 
@@ -113,7 +115,7 @@ mod tests {
             .mount(&mock_server)
             .await;
 
-        let client = client::Client::new(&mock_server.uri())
+        let client = backlog_client::Client::new(&mock_server.uri())
             .expect("mock server URI should be valid")
             .with_api_key("test-api-key");
         let api = WebhookApi::new(client);
@@ -210,7 +212,7 @@ mod tests {
             .mount(&mock_server)
             .await;
 
-        let client = client::Client::new(&mock_server.uri())
+        let client = backlog_client::Client::new(&mock_server.uri())
             .expect("mock server URI should be valid")
             .with_api_key("test-api-key");
         let api = WebhookApi::new(client);
@@ -348,7 +350,7 @@ mod tests {
             .mount(&mock_server)
             .await;
 
-        let client = client::Client::new(&mock_server.uri())
+        let client = backlog_client::Client::new(&mock_server.uri())
             .expect("mock server URI should be valid")
             .with_api_key("test-api-key");
         let api = WebhookApi::new(client);
@@ -446,7 +448,7 @@ mod tests {
             .mount(&mock_server)
             .await;
 
-        let client = client::Client::new(&mock_server.uri())
+        let client = backlog_client::Client::new(&mock_server.uri())
             .expect("mock server URI should be valid")
             .with_api_key("test-api-key");
         let api = WebhookApi::new(client);
@@ -517,7 +519,7 @@ mod tests {
             .mount(&mock_server)
             .await;
 
-        let client = client::Client::new(&mock_server.uri())
+        let client = backlog_client::Client::new(&mock_server.uri())
             .expect("mock server URI should be valid")
             .with_api_key("test-api-key");
         let api = WebhookApi::new(client);
@@ -550,7 +552,7 @@ mod tests {
             .mount(&mock_server)
             .await;
 
-        let client = client::Client::new(&mock_server.uri())
+        let client = backlog_client::Client::new(&mock_server.uri())
             .expect("mock server URI should be valid")
             .with_api_key("test-api-key");
         let api = WebhookApi::new(client);
@@ -585,7 +587,7 @@ mod tests {
             .mount(&mock_server)
             .await;
 
-        let client = client::Client::new(&mock_server.uri())
+        let client = backlog_client::Client::new(&mock_server.uri())
             .expect("mock server URI should be valid")
             .with_api_key("test-api-key");
         let api = WebhookApi::new(client);
@@ -624,7 +626,7 @@ mod tests {
             .mount(&mock_server)
             .await;
 
-        let client = client::Client::new(&mock_server.uri())
+        let client = backlog_client::Client::new(&mock_server.uri())
             .expect("mock server URI should be valid")
             .with_api_key("test-api-key");
         let api = WebhookApi::new(client);
@@ -667,7 +669,7 @@ mod tests {
             .mount(&mock_server)
             .await;
 
-        let client = client::Client::new(&mock_server.uri())
+        let client = backlog_client::Client::new(&mock_server.uri())
             .expect("mock server URI should be valid")
             .with_api_key("test-api-key");
         let api = WebhookApi::new(client);
@@ -710,7 +712,7 @@ mod tests {
             .mount(&mock_server)
             .await;
 
-        let client = client::Client::new(&mock_server.uri())
+        let client = backlog_client::Client::new(&mock_server.uri())
             .expect("mock server URI should be valid")
             .with_api_key("test-api-key");
         let api = WebhookApi::new(client);
@@ -753,7 +755,7 @@ mod tests {
             .mount(&mock_server)
             .await;
 
-        let client = client::Client::new(&mock_server.uri())
+        let client = backlog_client::Client::new(&mock_server.uri())
             .expect("mock server URI should be valid")
             .with_api_key("test-api-key");
         let api = WebhookApi::new(client);
@@ -794,7 +796,7 @@ mod tests {
             .mount(&mock_server)
             .await;
 
-        let client = client::Client::new(&mock_server.uri())
+        let client = backlog_client::Client::new(&mock_server.uri())
             .expect("mock server URI should be valid")
             .with_api_key("test-api-key");
         let api = WebhookApi::new(client);
@@ -835,7 +837,7 @@ mod tests {
             .mount(&mock_server)
             .await;
 
-        let client = client::Client::new(&mock_server.uri())
+        let client = backlog_client::Client::new(&mock_server.uri())
             .expect("mock server URI should be valid")
             .with_api_key("test-api-key");
         let api = WebhookApi::new(client);
@@ -876,7 +878,7 @@ mod tests {
             .mount(&mock_server)
             .await;
 
-        let client = client::Client::new(&mock_server.uri())
+        let client = backlog_client::Client::new(&mock_server.uri())
             .expect("mock server URI should be valid")
             .with_api_key("test-api-key");
         let api = WebhookApi::new(client);
@@ -916,7 +918,7 @@ mod tests {
             .mount(&mock_server)
             .await;
 
-        let client = client::Client::new(&mock_server.uri())
+        let client = backlog_client::Client::new(&mock_server.uri())
             .expect("mock server URI should be valid")
             .with_api_key("test-api-key");
         let api = WebhookApi::new(client);

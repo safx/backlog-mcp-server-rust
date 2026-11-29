@@ -39,7 +39,7 @@ crates/
 ├── backlog-rate-limit/     # Rate limit API
 ├── backlog-watching/       # Watching management API
 ├── backlog-webhook/        # Webhook management API
-└── client/                 # Generic HTTP client wrapper
+└── backlog-client/         # Generic HTTP client wrapper
 ```
 
 ## Quick Start
@@ -124,7 +124,7 @@ crates/backlog-{domain}/
 │   ├── models.rs                 # Domain models
 │   └── api/
 │       ├── mod.rs                # Module exports
-│       ├── {domain}_api.rs       # Main API struct
+│       ├── {domain}_api.rs       # Main API struct (behind the `client` feature)
 │       ├── get_*.rs              # Read operations
 │       ├── add_*.rs              # Create operations (feature-gated)
 │       ├── update_*.rs           # Update operations (feature-gated)
@@ -322,6 +322,10 @@ pub use get_issues::{GetIssuesParams, GetIssuesParamsBuilder};
   - Domain modules: `git`, `issue`, `project`, `space`, `user`, `document`, `file`, `wiki`, `activity`, `team`, `star`, `rate-limit`, `watching`, `webhook`
   - Write features: `issue_writable`, `project_writable`, `space_writable`, `git_writable`, `wiki_writable`, `document_writable`, `team_writable`, `star_writable`, `user_writable`, `watching_writable`, `webhook_writable`
   - Bundles: `all` (all read operations), `all_writable` (all write operations)
+- Per-crate transport features (both on by default):
+  - `client` on each domain crate: its `XxxApi` struct and the `backlog-client` (reqwest/tokio) dependency
+  - `reqwest` on `backlog-api-core`: `IntoRequest::into_request` / `IntoDownloadRequest::into_request` and `Error::Http`
+  - A domain crate depends on `backlog-api-core` and on other domain crates with `default-features = false`; a default-features dependency would bring reqwest back to users that only want the types
 
 ### Error Handling
 - Use `ApiError` from `backlog-api-core`
@@ -341,6 +345,7 @@ pub use get_issues::{GetIssuesParams, GetIssuesParamsBuilder};
 - Update API.md counts after adding endpoints
 
 ## Recent Updates
+- **Requests without reqwest**: `IntoRequest::to_http_request` / `IntoDownloadRequest::to_http_request` build an `http::Request<Vec<u8>>`, and `parse_response`, `parse_no_content_response` (204 APIs) and `parse_download_response` read the reply, so an application with its own HTTP client (for example one without a tokio runtime) can use the parameter and response types with `default-features = false`. Checks and defaults that a request needs belong in `IntoRequest::validate_request` and `to_query` / `to_form`, not in the `XxxApi` methods, because `to_http_request` never goes through `XxxApi`; `to_http_request` and `into_request` share one encoder that calls `validate_request`, and a test checks it against reqwest's `query` / `form` builders. The caller adds `API_KEY_HEADER` or `Authorization: Bearer <token>` and must not follow a cross-origin redirect with it. Uploads (`IntoUploadRequest`, multipart) still need `backlog-client`. `Error` is `#[non_exhaustive]` because `Error::Http` exists only with the `reqwest` feature, which another crate in the dependency graph can turn on. The `client` crate was renamed `backlog-client` so that it does not clash with a `client` package in a consuming workspace (Zed has one).
 - **Security hardening**: the client sends the API key in the `Backlog-API-Key` header, not the `apiKey` query parameter, because reqwest puts the request URL into its error messages. It follows redirects only within the base URL's origin, because reqwest forwards custom headers to other hosts. `download_file` follows a redirect to another origin with a new request that carries no credentials, because user and team icons redirect (303) to Nulab's account service and then a CDN; JSON requests still stop there. `backlog_api_core::join_api_path` refuses `.`/`..` path segments (including `%2e` and `\`-separated forms) for every request, since `Url::join` would resolve them past an access check. The MCP issue tools and `issue_add` check a key against `BACKLOG_PROJECTS` before fetching, and `wiki_list_get` checks the project before searching.
 - **MCP 2026-07-28 alignment**: rmcp 3.11 handles the protocol layer (`server/discover`, `resultType`, cache hints). Since only `tools` is advertised, rmcp answers `resources/list`, `resources/templates/list` and `prompts/list` with -32601 instead of empty lists. The server reports its own `serverInfo` (rmcp's `Implementation::from_build_env()` would report rmcp itself), returns tool failures as `isError` results, and annotates every tool (`readOnlyHint` for `*_get` / `*_download`, `destructiveHint` / `idempotentHint` for writes).
 - **Document attachment upload**: `POST /api/v2/documents/:documentId/attachments` (multipart `file`, not on the public developer site) is in the library, CLI (`document attachment-add`) and MCP (`document_attachment_add`). Attachments need an existing document and only show up once the body references them, so the flow is add → upload → content edit; the MCP tool returns `![name](/document/backend/{projectKey}/{documentId}/file/{id})`, the image syntax the collaboration service parses. The response is a `DocumentAttachment` (numeric `id`, full `createdUser`), as confirmed against a live space; it has no `documentId`. The MCP tool reads only files whose resolved path is under `BACKLOG_UPLOAD_DIRS` (unset = uploads refused) and at most 50 MiB, It uploads the resolved path, so re-pointing the given symlink after the check has no effect. Replacing the resolved file or a parent directory between the check and the read is not prevented, so those directories must be writable only by trusted users. The CLI has no such restriction because its user names the file.

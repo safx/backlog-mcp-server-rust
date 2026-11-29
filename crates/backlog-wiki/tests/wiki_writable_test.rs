@@ -1,3 +1,5 @@
+#![cfg(feature = "client")]
+
 #[cfg(feature = "writable")]
 mod writable_tests {
     use super::common::*;
