@@ -6,16 +6,19 @@ license = "MIT"
 description = "Star management API for Backlog"
 
 [features]
-default = []
+default = ["client"]
+# `StarApi`, which sends requests with `backlog-client`. Without it, the crate provides the
+# parameter and response types for `IntoRequest::to_http_request` and `parse_response`.
+client = ["dep:backlog-client"]
 writable = []
 
 [dependencies]
-backlog-api-core = { path = "../backlog-api-core" }
+backlog-api-core = { path = "../backlog-api-core", default-features = false }
 backlog-core = { path = "../backlog-core" }
-client = { path = "../client" }
+backlog-client = { path = "../backlog-client", optional = true }
 serde = { workspace = true }
 
 [dev-dependencies]
-client = { path = "../client", features = ["test-utils"] }
+backlog-client = { path = "../backlog-client", features = ["test-utils"] }
 wiremock = { workspace = true }
 tokio = { workspace = true, features = ["full"] }

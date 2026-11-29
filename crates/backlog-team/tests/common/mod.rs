@@ -1,5 +1,5 @@
+use backlog_client::Client;
 use backlog_team::api::TeamApi;
-use client::Client;
 use wiremock::MockServer;
 
 pub async fn setup_team_api(mock_server: &MockServer) -> TeamApi {

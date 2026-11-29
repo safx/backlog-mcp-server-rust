@@ -1,6 +1,6 @@
 use backlog_api_core::Result;
+use backlog_client::Client;
 use backlog_core::identifier::WatchingId;
-use client::Client;
 
 use crate::api::get_watching::{GetWatchingParams, GetWatchingResponse};
 

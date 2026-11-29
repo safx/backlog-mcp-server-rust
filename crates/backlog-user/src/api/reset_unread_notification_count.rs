@@ -38,11 +38,11 @@ impl IntoRequest for ResetUnreadNotificationCountParams {
     }
 }
 
-#[cfg(all(test, feature = "writable"))]
+#[cfg(all(test, feature = "client", feature = "writable"))]
 mod tests {
     use super::*;
     use crate::api::UserApi;
-    use client::test_utils::setup_client;
+    use backlog_client::test_utils::setup_client;
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 

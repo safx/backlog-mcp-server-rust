@@ -1,5 +1,7 @@
 // Main API struct
+#[cfg(feature = "client")]
 mod file_api;
+#[cfg(feature = "client")]
 pub use file_api::FileApi;
 
 // Read-only API modules

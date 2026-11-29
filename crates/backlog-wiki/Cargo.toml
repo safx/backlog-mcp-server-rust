@@ -5,17 +5,20 @@ edition.workspace = true
 license.workspace = true
 
 [features]
-default = []
-writable = ["client/writable"]
+default = ["client"]
+# `WikiApi`, which sends requests with `backlog-client`. Without it, the crate provides the
+# parameter and response types for `IntoRequest::to_http_request` and `parse_response`.
+client = ["dep:backlog-client"]
+writable = ["backlog-client?/writable"]
 schemars = ["backlog-core/schemars", "dep:schemars"]
 
 [dependencies]
 backlog-core = { path = "../backlog-core" }
-backlog-api-core = { path = "../backlog-api-core" }
+backlog-api-core = { path = "../backlog-api-core", default-features = false }
 backlog-api-macros = { path = "../backlog-api-macros" }
 backlog-domain-models = { path = "../backlog-domain-models" }
-backlog-file = { path = "../backlog-file" }
-client = { path = "../client" }
+backlog-file = { path = "../backlog-file", default-features = false }
+backlog-client = { path = "../backlog-client", optional = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 chrono = { workspace = true }
@@ -25,4 +28,4 @@ schemars = { workspace = true, optional = true }
 [dev-dependencies]
 tokio = { workspace = true }
 wiremock = { workspace = true }
-client = { path = "../client", features = ["test-utils"] }
+backlog-client = { path = "../backlog-client", features = ["test-utils"] }

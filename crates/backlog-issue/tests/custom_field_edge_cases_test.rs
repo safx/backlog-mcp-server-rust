@@ -1,12 +1,14 @@
+#![cfg(feature = "client")]
+
 #[cfg(all(test, feature = "writable"))]
 mod custom_field_edge_cases_tests {
+    use backlog_client::test_utils::setup_client;
     use backlog_core::identifier::{
         CustomFieldId, CustomFieldItemId, IssueTypeId, PriorityId, ProjectId,
     };
     use backlog_issue::api::{AddIssueParamsBuilder, IssueApi};
     use backlog_issue::models::CustomFieldInput;
     use chrono::NaiveDate;
-    use client::test_utils::setup_client;
     use std::collections::HashMap;
     use wiremock::{Mock, MockServer, ResponseTemplate, matchers::*};
 

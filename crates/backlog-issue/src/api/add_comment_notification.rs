@@ -62,12 +62,12 @@ impl IntoRequest for AddCommentNotificationParams {
     }
 }
 
-#[cfg(all(test, feature = "writable"))]
+#[cfg(all(test, feature = "client", feature = "writable"))]
 mod tests {
     use super::*;
     use crate::api::IssueApi;
+    use backlog_client::test_utils::setup_client;
     use backlog_core::{IssueKey, identifier::Identifier};
-    use client::test_utils::setup_client;
     use std::str::FromStr;
     use wiremock::matchers::{body_string_contains, method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};

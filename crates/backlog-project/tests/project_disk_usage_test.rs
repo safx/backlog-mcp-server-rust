@@ -1,11 +1,13 @@
+#![cfg(feature = "client")]
+
 use backlog_api_core::Error as ApiError;
+use backlog_client::test_utils::setup_client;
 use backlog_core::{
     ProjectKey,
     identifier::{Identifier, ProjectId},
 };
 use backlog_project::api::{GetProjectDiskUsageParams, ProjectApi};
 use backlog_space::api::ProjectDiskUsage;
-use client::test_utils::setup_client;
 use std::str::FromStr;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};

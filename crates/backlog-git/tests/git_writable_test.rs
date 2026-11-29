@@ -1,5 +1,8 @@
+#![cfg(feature = "client")]
+
 #[cfg(feature = "writable")]
 mod writable_tests {
+    use backlog_client::test_utils::setup_client;
     use backlog_core::identifier::{
         Identifier, IssueId, PullRequestAttachmentId, PullRequestCommentId, PullRequestNumber,
         UserId,
@@ -9,7 +12,6 @@ mod writable_tests {
         AddPullRequestCommentParams, AddPullRequestParams, DeletePullRequestAttachmentParams,
         GitApi, UpdatePullRequestCommentParams, UpdatePullRequestParams,
     };
-    use client::test_utils::setup_client;
     use std::str::FromStr;
     use wiremock::matchers::{body_string_contains, method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};

@@ -15,7 +15,7 @@ use crate::api::{
     GetWikiTagListResponse,
 };
 use backlog_api_core::Result;
-use client::Client;
+use backlog_client::Client;
 
 pub struct WikiApi(Client);
 
@@ -78,7 +78,7 @@ impl WikiApi {
     pub async fn download_wiki_attachment(
         &self,
         params: DownloadWikiAttachmentParams,
-    ) -> Result<client::DownloadedFile> {
+    ) -> Result<backlog_client::DownloadedFile> {
         self.0.download_file(params).await
     }
 

@@ -16,8 +16,11 @@ pub use api::{
     GetProjectTeamListResponse, GetProjectUserListParams, GetProjectUserListResponse,
     GetRecentlyViewedProjectsParams, GetRecentlyViewedProjectsParamsBuilder,
     GetRecentlyViewedProjectsResponse, GetResolutionListParams, GetResolutionListResponse,
-    GetStatusListParams, GetStatusListResponse, ProjectApi, RecentlyViewedProject,
+    GetStatusListParams, GetStatusListResponse, RecentlyViewedProject,
 };
+
+#[cfg(feature = "client")]
+pub use api::ProjectApi;
 
 #[cfg(feature = "writable")]
 pub use api::{

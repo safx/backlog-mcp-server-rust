@@ -1,5 +1,5 @@
+use backlog_client::test_utils::setup_client;
 use backlog_project::api::ProjectApi;
-use client::test_utils::setup_client;
 use wiremock::MockServer;
 
 /// Common test setup function to create ProjectApi with mocked client

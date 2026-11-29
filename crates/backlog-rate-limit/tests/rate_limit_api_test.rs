@@ -1,7 +1,7 @@
 mod common;
 
+use backlog_client::Client;
 use backlog_rate_limit::*;
-use client::Client;
 use common::*;
 use wiremock::{
     matchers::{method, path},

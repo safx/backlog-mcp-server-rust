@@ -6,9 +6,9 @@ license.workspace = true
 
 [dependencies]
 # Internal crates
-backlog-api-core = { path = "../backlog-api-core" }
+backlog-api-core = { path = "../backlog-api-core", default-features = false }
 backlog-core = { path = "../backlog-core" }
-client = { path = "../client" }
+backlog-client = { path = "../backlog-client", optional = true }
 
 # External dependencies
 serde = { workspace = true, features = ["derive"] }
@@ -20,4 +20,7 @@ serde_json = "1.0"
 wiremock = "0.6"
 
 [features]
-default = []
+default = ["client"]
+# `ActivityApi`, which sends requests with `backlog-client`. Without it, the crate provides the
+# parameter and response types for `IntoRequest::to_http_request` and `parse_response`.
+client = ["dep:backlog-client"]

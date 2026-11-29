@@ -1,5 +1,5 @@
+use backlog_client::test_utils::setup_client;
 use backlog_git::api::GitApi;
-use client::test_utils::setup_client;
 
 /// Common test setup function
 pub async fn setup_git_api(mock_server: &MockServer) -> GitApi {

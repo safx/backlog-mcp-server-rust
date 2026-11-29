@@ -1,6 +1,6 @@
 use crate::{GetRateLimitParams, GetRateLimitResponse};
 use backlog_api_core::Result;
-use client::Client;
+use backlog_client::Client;
 
 /// API client for Backlog Rate Limit operations.
 ///
@@ -24,7 +24,7 @@ impl RateLimitApi {
     ///
     /// ```no_run
     /// use backlog_rate_limit::RateLimitApi;
-    /// use client::Client;
+    /// use backlog_client::Client;
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
     /// let client = Client::new("https://example.backlog.jp")?

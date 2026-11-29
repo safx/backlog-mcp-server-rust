@@ -1,6 +1,6 @@
+use backlog_api_core::DownloadedFile;
 use backlog_api_core::{Error as ApiError, IntoDownloadRequest};
 use backlog_core::identifier::UserId;
-use client::DownloadedFile;
 use derive_builder::Builder;
 use serde::Serialize;
 

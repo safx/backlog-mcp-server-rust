@@ -21,7 +21,7 @@ crates/                     # Internal library crates
 ├── backlog-wiki/           # Wiki API (full CRUD operations and file attachment)
 ├── backlog-git/            # Git repository and Pull Request API
 ├── backlog-file/           # Shared file API
-└── client/                 # Generic HTTP client wrapper
+└── backlog-client/         # Generic HTTP client wrapper
 ```
 
 ### Applications
@@ -39,9 +39,9 @@ Model Context Protocol server that exposes Backlog API functionalities as tools 
 
 #### Core Libraries
 - **`backlog-core`**: Fundamental data structures, newtype identifiers (e.g., `ProjectId`, `IssueKey`, `SharedFileId`), and shared enums (`FileType`, etc.).
-- **`backlog-api-core`**: Core utilities shared across API client modules, such as common error types and result aliases.
+- **`backlog-api-core`**: Core utilities shared across API client modules, such as common error types and result aliases, plus `IntoRequest::to_http_request` and `parse_response` for sending requests with an HTTP client other than reqwest.
 - **`backlog-domain-models`**: Shared domain models (e.g., `Priority`, `Resolution`, `Status`, `Category`, `IssueType`, `Milestone`).
-- **`client`**: Foundational crate providing a generic HTTP client wrapper (around `reqwest`) and shared test utilities.
+- **`backlog-client`**: Foundational crate providing a generic HTTP client wrapper (around `reqwest`) and shared test utilities.
 - **`backlog-api-macros`**: Procedural macros for API parameter serialization
 
 #### API Domain Modules
@@ -75,6 +75,11 @@ By default, only read operations are enabled. To enable write operations (create
 - **`space_writable`**: Write operations for space (planned feature)
 - **`user_writable`**: Write operations for users (planned feature)
 - **`all_writable`**: All write operations
+
+### Transport Features
+Both are on by default; turn them off to use the parameter and response types without reqwest or tokio.
+- **`client`** (each domain crate): the `XxxApi` struct, which sends requests through `backlog-client`
+- **`reqwest`** (`backlog-api-core`): `into_request`, which builds `reqwest::Request`s
 
 ### Additional Features
 - **`schemars`**: JSON Schema generation support (for MCP server)
