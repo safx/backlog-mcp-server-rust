@@ -1,6 +1,6 @@
 [package]
 name = "backlog-team"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 authors = ["Yuki Yamada <yuki@example.com>"]
 description = "Backlog team management API client"
@@ -9,9 +9,9 @@ categories = ["api-bindings"]
 keywords = ["backlog", "team", "api"]
 
 [dependencies]
-backlog-api-core = { path = "../backlog-api-core", version = "0.1.0", default-features = false }
-backlog-core = { path = "../backlog-core", version = "0.1.0" }
-backlog-client = { path = "../backlog-client", version = "0.1.0", optional = true }
+backlog-api-core = { path = "../backlog-api-core", default-features = false }
+backlog-core = { path = "../backlog-core" }
+backlog-client = { path = "../backlog-client", optional = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 chrono = { workspace = true }
