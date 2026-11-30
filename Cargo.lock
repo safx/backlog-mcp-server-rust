@@ -138,7 +138,7 @@ dependencies = [
 
 [[package]]
 name = "backlog-activity"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "backlog-api-core",
  "backlog-client",
@@ -152,7 +152,7 @@ dependencies = [
 
 [[package]]
 name = "backlog-api-client"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "backlog-activity",
  "backlog-api-core",
@@ -181,7 +181,7 @@ dependencies = [
 
 [[package]]
 name = "backlog-api-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "backlog-core",
  "bytes",
@@ -198,7 +198,7 @@ dependencies = [
 
 [[package]]
 name = "backlog-api-macros"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "proc-macro2",
@@ -209,7 +209,7 @@ dependencies = [
 
 [[package]]
 name = "backlog-client"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "backlog-api-core",
  "reqwest",
@@ -223,7 +223,7 @@ dependencies = [
 
 [[package]]
 name = "backlog-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "regex",
@@ -236,7 +236,7 @@ dependencies = [
 
 [[package]]
 name = "backlog-document"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "backlog-api-core",
  "backlog-api-macros",
@@ -256,7 +256,7 @@ dependencies = [
 
 [[package]]
 name = "backlog-domain-models"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "backlog-core",
  "chrono",
@@ -267,7 +267,7 @@ dependencies = [
 
 [[package]]
 name = "backlog-file"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "backlog-api-core",
  "backlog-client",
@@ -285,7 +285,7 @@ dependencies = [
 
 [[package]]
 name = "backlog-git"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "backlog-api-core",
  "backlog-api-macros",
@@ -303,7 +303,7 @@ dependencies = [
 
 [[package]]
 name = "backlog-issue"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "backlog-api-core",
  "backlog-api-macros",
@@ -323,7 +323,7 @@ dependencies = [
 
 [[package]]
 name = "backlog-project"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "backlog-api-core",
  "backlog-api-macros",
@@ -343,7 +343,7 @@ dependencies = [
 
 [[package]]
 name = "backlog-rate-limit"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "backlog-api-client",
  "backlog-api-core",
@@ -356,7 +356,7 @@ dependencies = [
 
 [[package]]
 name = "backlog-space"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "backlog-api-core",
  "backlog-api-macros",
@@ -374,7 +374,7 @@ dependencies = [
 
 [[package]]
 name = "backlog-star"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "backlog-api-core",
  "backlog-client",
@@ -386,7 +386,7 @@ dependencies = [
 
 [[package]]
 name = "backlog-team"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "backlog-api-client",
  "backlog-api-core",
@@ -402,7 +402,7 @@ dependencies = [
 
 [[package]]
 name = "backlog-user"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "backlog-api-core",
  "backlog-api-macros",
@@ -421,7 +421,7 @@ dependencies = [
 
 [[package]]
 name = "backlog-watching"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "backlog-api-core",
  "backlog-client",
@@ -436,7 +436,7 @@ dependencies = [
 
 [[package]]
 name = "backlog-webhook"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "backlog-api-core",
  "backlog-api-macros",
@@ -453,7 +453,7 @@ dependencies = [
 
 [[package]]
 name = "backlog-wiki"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "backlog-api-core",
  "backlog-api-macros",
@@ -490,7 +490,7 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 
 [[package]]
 name = "blg"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "backlog-api-client",
@@ -1666,7 +1666,7 @@ checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
 name = "mcp-backlog-server"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "backlog-api-client",
  "backlog-core",

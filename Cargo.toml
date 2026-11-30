@@ -19,7 +19,7 @@ members = [
     "crates/backlog-wiki", "crates/backlog-activity", "crates/backlog-team", "crates/backlog-star", "crates/backlog-rate-limit", "crates/backlog-watching", "crates/backlog-webhook"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
 

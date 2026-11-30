@@ -1,6 +1,6 @@
 [package]
 name = "backlog-api-macros"
-version = "0.1.0"
+version.workspace = true
 edition = "2024"
 description = "Procedural macros for Backlog API client"
 license = "MIT OR Apache-2.0"
