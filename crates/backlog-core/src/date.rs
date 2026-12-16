@@ -1,14 +1,19 @@
-use chrono::{DateTime, NaiveDate, TimeZone, Utc};
-use serde::{self, Deserializer, Serializer};
-use std::fmt;
-use std::str::FromStr;
+//! Calendar dates used in Backlog responses and custom fields.
+
+use chrono::{DateTime, NaiveDate};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::{fmt, str::FromStr};
 
 #[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 
+/// Backlog represents date-only response fields as timestamps at midnight UTC.
 const SER_FORMAT: &str = "%Y-%m-%dT00:00:00Z";
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+/// A calendar date that retains the date in the input timestamp's local offset.
+///
+/// Display uses `YYYY-MM-DD`. Serialization appends `T00:00:00Z`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "schemars", derive(JsonSchema))]
 pub struct Date(NaiveDate);
 
@@ -27,6 +32,11 @@ impl From<Date> for NaiveDate {
 impl FromStr for Date {
     type Err = chrono::ParseError;
 
+    /// Parses a calendar date or the date portion of a timestamp.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the input is neither a date nor an RFC 3339 timestamp.
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         if let Ok(datetime) = DateTime::parse_from_rfc3339(s) {
             Ok(Date(datetime.date_naive()))
@@ -36,28 +46,21 @@ impl FromStr for Date {
     }
 }
 
-impl serde::Serialize for Date {
+impl Serialize for Date {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
-        // SAFETY: midnight (00:00:00) is always valid for any NaiveDate
-        let dt = self
-            .0
-            .and_hms_opt(0, 0, 0)
-            .expect("midnight is always valid");
-        let dt_utc = Utc.from_utc_datetime(&dt);
-        serializer.serialize_str(&dt_utc.format(SER_FORMAT).to_string())
+        serializer.collect_str(&self.0.format(SER_FORMAT))
     }
 }
 
-impl<'de> serde::Deserialize<'de> for Date {
+impl<'de> Deserialize<'de> for Date {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
-        let s = String::deserialize(deserializer)?;
-        Date::from_str(&s).map_err(serde::de::Error::custom)
+        crate::deserialize::from_str(deserializer, "a date or an RFC 3339 timestamp")
     }
 }
 
@@ -70,8 +73,6 @@ impl fmt::Display for Date {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::NaiveDate;
-    use serde_json;
 
     #[test]
     fn test_date_serialization() {

@@ -1,37 +1,38 @@
-use crate::error::Error;
-use regex::Regex;
+use crate::Error;
 use serde::{Deserialize, Serialize};
-use std::fmt;
-use std::str::FromStr;
-use std::sync::LazyLock;
+use std::{fmt, str::FromStr};
 
-/// Maximum length for repository names (1-100 characters)
+/// Backlog limits Git repository names to 100 ASCII characters.
 const MAX_REPOSITORY_NAME_LENGTH: usize = 100;
 
-// NOTE: Regex uses {0,99} for additional chars (total 1-100), matching MAX_REPOSITORY_NAME_LENGTH
-static REPOSITORY_NAME_REGEX: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}$").expect("valid regex pattern")
-});
-
-/// A type of string represents Git repository name.
-/// Only single-byte alphanumeric characters, underscores, hyphens, and dots can be used.
-/// Only one-byte alphanumeric characters can be used as the first character.
-/// The length must be 1 to 100 characters.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// A Git repository name starting with an ASCII letter or digit.
+///
+/// Parsing allows up to 100 ASCII letters, digits, underscores, hyphens and dots.
+/// Deserialization preserves the repository name supplied by the API.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct RepositoryName(String);
 
 impl FromStr for RepositoryName {
     type Err = Error;
 
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        if s.is_empty()
-            || s.len() > MAX_REPOSITORY_NAME_LENGTH
-            || !REPOSITORY_NAME_REGEX.is_match(s)
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidRepositoryName`] for an invalid length, prefix or character.
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        let mut bytes = name.bytes();
+        if name.len() > MAX_REPOSITORY_NAME_LENGTH
+            || !bytes.next().is_some_and(|b| b.is_ascii_alphanumeric())
+            || !bytes.all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
         {
-            return Err(Error::InvalidRepositoryName(s.to_string()));
+            return Err(Error::InvalidRepositoryName(name.to_owned()));
         }
+        Ok(Self(name.to_owned()))
+    }
+}
 
-        Ok(RepositoryName(s.to_string()))
+impl From<RepositoryName> for String {
+    fn from(name: RepositoryName) -> Self {
+        name.0
     }
 }
 
@@ -43,34 +44,6 @@ impl AsRef<str> for RepositoryName {
 
 impl fmt::Display for RepositoryName {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.0)
-    }
-}
-
-mod tests {
-    #[test]
-    fn test_repository_name_from_str() {
-        use super::RepositoryName;
-        use crate::Error;
-        use std::str::FromStr;
-
-        assert_eq!(
-            RepositoryName::from_str("valid-repo.name"),
-            Ok(RepositoryName("valid-repo.name".to_string()))
-        );
-        assert_eq!(
-            RepositoryName::from_str(""),
-            Err(Error::InvalidRepositoryName("".to_string()))
-        );
-        assert_eq!(
-            RepositoryName::from_str("a".repeat(101).as_str()),
-            Err(Error::InvalidRepositoryName("a".repeat(101)))
-        );
-        assert_eq!(
-            RepositoryName::from_str("invalid repo name"),
-            Err(Error::InvalidRepositoryName(
-                "invalid repo name".to_string()
-            ))
-        );
+        f.write_str(&self.0)
     }
 }

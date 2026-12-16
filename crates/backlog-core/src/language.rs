@@ -1,22 +1,26 @@
 use serde::{Deserialize, Serialize};
+use std::fmt;
 
 #[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 
+/// Interface language encoded as a two-letter language code.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schemars", derive(JsonSchema))]
 pub enum Language {
+    /// Japanese (`ja`).
     #[serde(rename = "ja")]
     Japanese,
+    /// English (`en`).
     #[serde(rename = "en")]
     English,
 }
 
-impl std::fmt::Display for Language {
-    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+impl fmt::Display for Language {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Japanese => write!(f, "ja"),
-            Self::English => write!(f, "en"),
+            Self::Japanese => f.write_str("ja"),
+            Self::English => f.write_str("en"),
         }
     }
 }

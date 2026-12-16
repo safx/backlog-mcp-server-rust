@@ -14,7 +14,7 @@ mod svn_revision_tests {
     #[test]
     fn test_svn_revision_large_value() {
         // Test value larger than u32::MAX (4,294,967,295)
-        let large_value: u64 = u32::MAX as u64 + 1;
+        let large_value: u64 = u64::from(u32::MAX) + 1;
         let id = SvnRevision::new(large_value);
         assert_eq!(id.value(), large_value);
     }
@@ -23,14 +23,13 @@ mod svn_revision_tests {
     fn test_svn_revision_display() {
         let id = SvnRevision::new(99);
         assert_eq!(id.to_string(), "99");
-        assert_eq!(format!("{}", id), "99");
+        assert_eq!(format!("{id}"), "99");
     }
 
     #[test]
     fn test_svn_revision_from_str() {
         let result = "123".parse::<SvnRevision>();
-        assert!(result.is_ok());
-        assert_eq!(result.unwrap().value(), 123);
+        assert_eq!(result, Ok(SvnRevision::new(123)));
     }
 
     #[test]
@@ -38,8 +37,7 @@ mod svn_revision_tests {
         // Test parsing value larger than u32::MAX
         let large_str = "5000000000"; // > u32::MAX
         let result = large_str.parse::<SvnRevision>();
-        assert!(result.is_ok());
-        assert_eq!(result.unwrap().value(), 5_000_000_000);
+        assert_eq!(result, Ok(SvnRevision::new(5_000_000_000)));
     }
 
     #[test]
@@ -76,7 +74,7 @@ mod svn_revision_tests {
     fn test_pull_request_number_large_value() {
         use crate::identifier::PullRequestNumber;
         // Test value larger than u32::MAX
-        let large_value: u64 = u32::MAX as u64 + 100;
+        let large_value: u64 = u64::from(u32::MAX) + 100;
         let id = PullRequestNumber::new(large_value);
         assert_eq!(id.value(), large_value);
     }

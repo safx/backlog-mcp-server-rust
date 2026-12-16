@@ -1,36 +1,41 @@
-use crate::{
-    Error, ProjectKey,
-    identifier::{Identifier, ProjectId},
-};
+use crate::{Error, ProjectKey, identifier::ProjectId};
 use serde::{Deserialize, Serialize};
-use std::{num::NonZeroU32, str::FromStr};
+use std::{fmt, num::NonZeroU32, str::FromStr};
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// A project specified by numeric ID, project key or an ambiguous numeric string.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum ProjectIdOrKey {
+    /// A numeric project ID.
     Id(ProjectId),
+    /// The project key as supplied by the caller.
     Key(ProjectKey),
+    /// Both interpretations are valid. Display uses the ID without leading zeros.
     EitherIdOrKey(ProjectId, ProjectKey),
 }
 
 impl FromStr for ProjectIdOrKey {
     type Err = Error;
+
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidProjectIdOrKey`] if the input is neither a positive ID
+    /// nor a valid project key.
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match (NonZeroU32::from_str(s), ProjectKey::from_str(s)) {
-            (Ok(id), Ok(key)) => Ok(Self::EitherIdOrKey(ProjectId::new(id.into()), key)),
-            (Ok(id), Err(_)) => Ok(Self::Id(ProjectId::new(id.into()))),
+        match (s.parse::<NonZeroU32>(), s.parse::<ProjectKey>()) {
+            (Ok(id), Ok(key)) => Ok(Self::EitherIdOrKey(ProjectId::new(id.get()), key)),
+            (Ok(id), Err(_)) => Ok(Self::Id(ProjectId::new(id.get()))),
             (Err(_), Ok(key)) => Ok(Self::Key(key)),
-            _ => Err(Error::InvalidProjectIdOrKey(s.to_string())),
+            (Err(_), Err(_)) => Err(Error::InvalidProjectIdOrKey(s.to_owned())),
         }
     }
 }
 
-impl std::fmt::Display for ProjectIdOrKey {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for ProjectIdOrKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ProjectIdOrKey::Id(id) => write!(f, "{}", id.value()),
-            ProjectIdOrKey::Key(key) => write!(f, "{key}"),
-            ProjectIdOrKey::EitherIdOrKey(id, _) => write!(f, "{}", id.value()),
+            Self::Id(id) | Self::EitherIdOrKey(id, _) => write!(f, "{id}"),
+            Self::Key(key) => write!(f, "{key}"),
         }
     }
 }
@@ -50,7 +55,6 @@ impl From<ProjectKey> for ProjectIdOrKey {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::str::FromStr;
 
     #[test]
     fn test_project_id_or_key_from_str_either() {
@@ -84,21 +88,21 @@ mod tests {
     #[test]
     fn test_project_id_or_key_display_id() {
         let id_or_key = ProjectIdOrKey::Id(ProjectId::new(456));
-        assert_eq!(format!("{}", id_or_key), "456");
+        assert_eq!(id_or_key.to_string(), "456");
     }
 
     #[test]
     fn test_project_id_or_key_display_key() {
         let project_key = ProjectKey::from_str("PROJ").unwrap();
         let id_or_key = ProjectIdOrKey::Key(project_key);
-        assert_eq!(format!("{}", id_or_key), "PROJ");
+        assert_eq!(id_or_key.to_string(), "PROJ");
     }
 
     #[test]
     fn test_project_id_or_key_display_either() {
         // EitherIdOrKey prefers to display as ID
         let id_or_key = ProjectIdOrKey::from_str("999").unwrap();
-        assert_eq!(format!("{}", id_or_key), "999");
+        assert_eq!(id_or_key.to_string(), "999");
     }
 
     #[test]

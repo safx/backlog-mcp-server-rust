@@ -1,28 +1,47 @@
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
 use serde::{Deserialize, Serialize};
-use std::fmt;
+use std::{fmt, str::FromStr};
 
-/// Date wrapper for Backlog API date parameters
+/// A UTC timestamp sent to Backlog as a `YYYY-MM-DD` request parameter.
 ///
-/// Automatically formats DateTime<Utc> as "yyyy-MM-dd" when converted to string,
-/// which is the standard format expected by Backlog API endpoints.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+/// Formatting and serialization discard the time of day. Parsing a date without
+/// a time sets it to midnight UTC. Equality and ordering use the full timestamp.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ApiDate(DateTime<Utc>);
 
 impl ApiDate {
-    /// Create a new ApiDate from DateTime<Utc>
+    /// Retains the full timestamp until the date is formatted or serialized.
+    #[must_use]
     pub fn new(datetime: DateTime<Utc>) -> Self {
         Self(datetime)
     }
 
-    /// Get the underlying DateTime<Utc>
+    /// Returns the original timestamp, including its time of day.
+    #[must_use]
     pub fn into_datetime(self) -> DateTime<Utc> {
         self.0
     }
 
-    /// Get a reference to the underlying DateTime<Utc>
+    /// Borrows the original timestamp, including its time of day.
+    #[must_use]
     pub fn datetime(&self) -> &DateTime<Utc> {
         &self.0
+    }
+}
+
+impl FromStr for ApiDate {
+    type Err = chrono::ParseError;
+
+    /// Parses a calendar date or converts a timestamp to UTC.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the input is neither a date nor an RFC 3339 timestamp.
+    fn from_str(input: &str) -> Result<Self, Self::Err> {
+        if let Ok(date) = input.parse::<NaiveDate>() {
+            return Ok(Self(date.and_time(NaiveTime::MIN).and_utc()));
+        }
+        input.parse().map(Self)
     }
 }
 
@@ -49,7 +68,7 @@ impl Serialize for ApiDate {
     where
         S: serde::Serializer,
     {
-        serializer.serialize_str(&self.to_string())
+        serializer.collect_str(self)
     }
 }
 
@@ -58,8 +77,7 @@ impl<'de> Deserialize<'de> for ApiDate {
     where
         D: serde::Deserializer<'de>,
     {
-        let datetime = DateTime::<Utc>::deserialize(deserializer)?;
-        Ok(Self::new(datetime))
+        crate::deserialize::from_str(deserializer, "a date or an RFC 3339 timestamp")
     }
 }
 
@@ -100,7 +118,6 @@ mod tests {
         let date2 = ApiDate::new(Utc.with_ymd_and_hms(2024, 12, 31, 23, 59, 59).unwrap());
 
         assert!(date1 < date2);
-        assert_eq!(date1, date1);
     }
 
     #[test]

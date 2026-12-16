@@ -2,14 +2,13 @@ use crate::{User, identifier::StarId};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-// Conditionally import and derive JsonSchema
 #[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 
 /// Represents a "star" given to a comment.
 ///
 /// Users can star comments to mark them as noteworthy or for quick reference.
-#[derive(Deserialize, Serialize, Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schemars", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Star {

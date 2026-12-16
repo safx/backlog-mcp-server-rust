@@ -1,18 +1,22 @@
 use serde::{Deserialize, Serialize};
+use std::fmt;
 
+/// Markup used for text fields in a space or project.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub enum TextFormattingRule {
+    /// Backlog markup.
     Backlog,
+    /// Markdown markup.
     Markdown,
 }
 
-impl std::fmt::Display for TextFormattingRule {
-    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+impl fmt::Display for TextFormattingRule {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Backlog => write!(f, "backlog"),
-            Self::Markdown => write!(f, "markdown"),
+            Self::Backlog => f.write_str("backlog"),
+            Self::Markdown => f.write_str("markdown"),
         }
     }
 }

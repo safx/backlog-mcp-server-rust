@@ -1,24 +1,36 @@
+//! Field changes, comments and group events inside activity content.
+
 use serde::{Deserialize, Serialize};
 
-/// One entry of an activity's `content.changes`; the API uses snake_case keys here.
-#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
+/// One entry in an activity's `content.changes`, using snake_case field names.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct Change {
+    /// Name of the field that changed.
     pub field: String,
+    /// Value after the change.
     pub new_value: String,
+    /// Previous value, if recorded.
     pub old_value: Option<String>,
+    /// Category of change reported in the `type` field.
     #[serde(rename = "type")]
     pub change_type: String,
 }
 
-#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
+/// Comment text embedded in an activity.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct Comment {
+    /// Comment ID in the activity payload.
     pub id: i64,
+    /// Body of the comment.
     pub content: String,
 }
 
-#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
+/// A group-related event nested in a project activity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct GroupProjectActivity {
+    /// ID of the nested event.
     pub id: i64,
+    /// Activity code reported in the `type` field.
     #[serde(rename = "type")]
     pub type_id: i32,
 }

@@ -1,37 +1,41 @@
-use crate::User;
-use crate::identifier::ActivityId;
+use super::{Notification, project};
+use crate::{User, identifier::ActivityId};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
-use super::Notification;
-
-/// Unified activity structure that supports all activity contexts
-#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
+/// An event in a Backlog activity feed or an individual activity response.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Activity {
+    /// ID used to fetch the full activity.
     pub id: ActivityId,
-    pub project: serde_json::Value, // Phase 1: JSON value to avoid circular dependencies
+    /// Project data as returned by the endpoint, which can be incomplete.
+    pub project: Value,
+    /// Activity code that determines the shape of [`Self::content`].
     #[serde(rename = "type")]
     pub type_id: i32,
-    /// Raw content; its shape depends on `type_id` (field names are snake_case on the wire).
-    pub content: serde_json::Value,
-    /// Empty in recent-update lists; populated by `GET /api/v2/activities/:activityId`.
+    /// Event-specific fields, including snake_case keys such as `key_id`.
+    pub content: Value,
+    /// Empty in recent updates and populated by `GET /api/v2/activities/:activityId`.
     pub notifications: Vec<Notification>,
+    /// User who performed the action.
     pub created_user: User,
+    /// Time the activity was recorded.
     pub created: DateTime<Utc>,
 }
 
 impl Activity {
-    /// Helper method for migration: extract project info from JSON
+    /// Returns the project ID when it is present and fits in a `u32`.
+    #[must_use]
     pub fn project_id(&self) -> Option<u32> {
-        self.project
-            .get("id")
-            .and_then(|v| v.as_u64())
-            .and_then(|id| u32::try_from(id).ok())
+        project::resource_id(&self.project)
     }
 
+    /// Borrows the project name when the response includes a string.
+    #[must_use]
     pub fn project_name(&self) -> Option<&str> {
-        self.project.get("name").and_then(|v| v.as_str())
+        self.project.get("name")?.as_str()
     }
 }
 
@@ -119,13 +123,16 @@ mod tests {
         let activity: Activity = serde_json::from_str(json).unwrap();
         assert_eq!(activity.id.value(), 67890);
         assert_eq!(activity.type_id, 2);
+        assert_eq!(activity.project_id(), Some(2));
+        assert_eq!(activity.project_name(), Some("Another Project"));
 
         let content = &activity.content;
         assert_eq!(content["id"], 300);
         assert_eq!(content["key_id"], 400);
         assert_eq!(content["summary"], "Issue Updated");
         assert_eq!(content["comment"]["content"], "Update comment");
-        let changes: Vec<Change> = serde_json::from_value(content["changes"].clone()).unwrap();
+        let changes = Vec::<Change>::deserialize(&content["changes"])
+            .expect("activity includes field changes");
         assert_eq!(changes.len(), 1);
         assert_eq!(changes[0].new_value, "Closed");
         assert_eq!(changes[0].old_value, None);
@@ -179,6 +186,7 @@ mod tests {
         let activity: Activity = serde_json::from_str(json).unwrap();
         assert_eq!(activity.id.value(), 11111);
         assert_eq!(activity.type_id, 6);
+        assert_eq!(activity.project_name(), None);
 
         let content = &activity.content;
         assert_eq!(content["users"].as_array().map(Vec::len), Some(1));

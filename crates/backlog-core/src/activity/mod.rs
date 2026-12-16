@@ -1,3 +1,5 @@
+//! Activity feeds, their project and issue summaries, and associated notifications.
+
 mod activity_type;
 pub mod change;
 pub mod notification;

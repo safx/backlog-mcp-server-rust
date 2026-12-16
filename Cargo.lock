@@ -226,7 +226,6 @@ name = "backlog-core"
 version = "0.2.0"
 dependencies = [
  "chrono",
- "regex",
  "schemars",
  "serde",
  "serde_json",
@@ -364,7 +363,6 @@ dependencies = [
  "backlog-core",
  "chrono",
  "derive_builder",
- "regex",
  "serde",
  "serde_json",
  "tempfile",

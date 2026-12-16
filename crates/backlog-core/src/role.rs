@@ -1,75 +1,89 @@
-use super::Error;
+use crate::Error;
 use serde_repr::{Deserialize_repr, Serialize_repr};
-use std::convert::TryFrom;
-use std::fmt;
+use std::{fmt, str::FromStr};
 
 #[cfg(feature = "schemars")]
 use schemars::JsonSchema;
-use std::str::FromStr;
-use std::vec::Vec;
 
+/// A member's space role, serialized as a numeric code and displayed as a lowercase name.
 #[repr(i8)]
-#[derive(Eq, PartialEq, Debug, Clone, Copy, Hash, Serialize_repr, Deserialize_repr)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize_repr, Deserialize_repr,
+)]
 #[cfg_attr(feature = "schemars", derive(JsonSchema))]
 pub enum Role {
+    /// Space administrator.
     Admin = 1,
+    /// Regular space member.
     User = 2,
+    /// Member with reporter permissions.
     Reporter = 3,
+    /// Member with read-only access.
     Viewer = 4,
-    Guest = 5, // FIXME: classic plan only
+    /// Guest on a classic plan.
+    Guest = 5,
 }
 
 impl Role {
-    pub fn all() -> Vec<Role> {
-        vec![
-            Role::Admin,
-            Role::User,
-            Role::Reporter,
-            Role::Viewer,
-            Role::Guest,
-        ]
+    /// All roles in ascending API code order, available without allocation.
+    pub const ALL: [Self; 5] = [
+        Self::Admin,
+        Self::User,
+        Self::Reporter,
+        Self::Viewer,
+        Self::Guest,
+    ];
+
+    /// Returns an owned list of roles in the same order as [`Self::ALL`].
+    #[must_use]
+    pub fn all() -> Vec<Self> {
+        Self::ALL.to_vec()
+    }
+
+    /// Returns the lowercase name accepted by [`str::parse`].
+    #[must_use]
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Admin => "admin",
+            Self::User => "user",
+            Self::Reporter => "reporter",
+            Self::Viewer => "viewer",
+            Self::Guest => "guest",
+        }
     }
 }
 
 impl FromStr for Role {
     type Err = Error;
 
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidRole`] for an unknown or incorrectly capitalized name.
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s {
-            "admin" => Ok(Role::Admin),
-            "user" => Ok(Role::User),
-            "reporter" => Ok(Role::Reporter),
-            "viewer" => Ok(Role::Viewer),
-            "guest" => Ok(Role::Guest),
-            _ => Err(Error::InvalidRole(s.to_string())),
-        }
+        Self::ALL
+            .into_iter()
+            .find(|role| role.as_str() == s)
+            .ok_or_else(|| Error::InvalidRole(s.to_owned()))
     }
 }
 
 impl TryFrom<i32> for Role {
     type Error = Error;
 
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidRoleId`] if the code does not identify a role.
     fn try_from(value: i32) -> Result<Self, Self::Error> {
-        match value {
-            x if x == Role::Admin as i32 => Ok(Role::Admin),
-            x if x == Role::User as i32 => Ok(Role::User),
-            x if x == Role::Reporter as i32 => Ok(Role::Reporter),
-            x if x == Role::Viewer as i32 => Ok(Role::Viewer),
-            x if x == Role::Guest as i32 => Ok(Role::Guest),
-            _ => Err(Error::InvalidRoleId(value)),
-        }
+        Self::ALL
+            .into_iter()
+            .find(|role| *role as i32 == value)
+            .ok_or(Error::InvalidRoleId(value))
     }
 }
 
 impl fmt::Display for Role {
-    fn fmt(&self, f: &mut fmt::Formatter) -> std::fmt::Result {
-        match *self {
-            Role::Admin => write!(f, "admin"),
-            Role::User => write!(f, "user"),
-            Role::Reporter => write!(f, "reporter"),
-            Role::Viewer => write!(f, "viewer"),
-            Role::Guest => write!(f, "guest"),
-        }
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
     }
 }
 

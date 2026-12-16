@@ -9,9 +9,8 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 serde_repr = { workspace = true }
 thiserror = { workspace = true }
-regex = { workspace = true }
 chrono = { workspace = true }
-schemars = { workspace = true, features = ["chrono04"], optional = true }
+schemars = { workspace = true, optional = true }
 
 [features]
 default = []

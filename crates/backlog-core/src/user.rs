@@ -1,21 +1,28 @@
-use super::{Language, Role};
-use crate::identifier::UserId;
+use crate::{Language, Role, identifier::UserId};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// A Backlog space member and their most recent login information.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schemars", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct User {
+    /// Numeric ID used to refer to this user in requests.
     pub id: UserId,
+    /// Login name when provided by the space.
     pub user_id: Option<String>,
+    /// Display name shown in Backlog.
     pub name: String,
+    /// Permissions assigned within the space.
     pub role_type: Role,
+    /// Preferred interface language, if set.
     pub lang: Option<Language>,
+    /// Email address supplied by the space.
     pub mail_address: String,
+    /// Most recent login in UTC, if available.
     pub last_login_time: Option<DateTime<Utc>>,
 }
 
@@ -42,10 +49,9 @@ mod tests {
         assert_eq!(user.name, "John Doe");
         assert_eq!(user.role_type, super::Role::Admin);
         assert_eq!(user.lang, Some(super::Language::Japanese));
-        assert_eq!(user.mail_address, "johndoe@example.com".to_string());
+        assert_eq!(user.mail_address, "johndoe@example.com");
         let expected_dt = Some("2022-09-01T06:35:39Z".parse().unwrap());
         assert_eq!(user.last_login_time, expected_dt);
-        assert_eq!(user.role_type, super::Role::Admin);
     }
 
     #[test]
@@ -90,7 +96,7 @@ mod tests {
         assert_eq!(user.id.value(), 2);
         assert_eq!(user.user_id, None);
         assert_eq!(user.name, "Jane Doe");
-        assert_eq!(user.role_type, super::Role::User); // Assuming Role::User is 2
+        assert_eq!(user.role_type, super::Role::User);
         assert_eq!(user.lang, None);
         assert_eq!(user.mail_address, "null@example.com");
         assert_eq!(user.last_login_time, None);

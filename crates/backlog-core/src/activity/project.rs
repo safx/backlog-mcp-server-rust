@@ -1,73 +1,90 @@
+//! Project and issue summaries embedded in activity payloads.
+
 use crate::identifier::{IssueId, ProjectId};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
-/// Simplified project representation for activity contexts
-#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
+/// Project details available in an activity feed.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ActivityProject {
+    /// ID of the project in which the activity occurred.
     pub id: ProjectId,
+    /// Project prefix used in issue keys.
     pub project_key: String,
+    /// Project display name.
     pub name: String,
+    /// Whether the project is archived, if supplied.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub archived: Option<bool>,
 }
 
-/// Simplified issue representation for activity contexts
-#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
+/// Issue details available in an activity feed.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ActivityIssue {
+    /// Space-wide issue ID.
     pub id: IssueId,
-    #[serde(rename = "keyId")]
+    /// Project-local number, supplied as `key_id` in activity content or `keyId` in summaries.
+    #[serde(alias = "key_id")]
     pub key_id: i64,
+    /// Issue title at the time of the activity.
     pub summary: String,
+    /// Issue description, if supplied.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
 }
 
+pub(super) fn resource_id(value: &Value) -> Option<u32> {
+    u32::try_from(value.get("id")?.as_u64()?).ok()
+}
+
 impl ActivityProject {
-    /// Create from JSON value (for migration from Phase 1)
-    pub fn from_json_value(value: &serde_json::Value) -> Option<Self> {
-        value
-            .get("id")
-            .and_then(|v| v.as_u64())
-            .and_then(|id| u32::try_from(id).ok())
-            .map(|id| ActivityProject {
-                id: ProjectId::from(id),
-                project_key: value
-                    .get("projectKey")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("")
-                    .to_string(),
-                name: value
-                    .get("name")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("")
-                    .to_string(),
-                archived: value.get("archived").and_then(|v| v.as_bool()),
-            })
+    /// Reads a partial project, returning `None` if its ID is missing or outside the `u32` range.
+    ///
+    /// Missing or non-string keys and names become empty strings.
+    #[must_use]
+    pub fn from_json_value(value: &Value) -> Option<Self> {
+        Some(Self {
+            id: ProjectId::new(resource_id(value)?),
+            project_key: value
+                .get("projectKey")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+            name: value
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+            archived: value.get("archived").and_then(Value::as_bool),
+        })
     }
 }
 
 impl ActivityIssue {
-    /// Create from JSON value (for migration from Phase 1)
-    pub fn from_json_value(value: &serde_json::Value) -> Option<Self> {
-        value
-            .get("id")
-            .and_then(|v| v.as_u64())
-            .and_then(|id| u32::try_from(id).ok())
-            .map(|id| ActivityIssue {
-                id: IssueId::from(id),
-                key_id: value.get("keyId").and_then(|v| v.as_i64()).unwrap_or(0),
-                summary: value
-                    .get("summary")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("")
-                    .to_string(),
-                description: value
-                    .get("description")
-                    .and_then(|v| v.as_str())
-                    .map(|s| s.to_string()),
-            })
+    /// Reads a partial issue, returning `None` if its ID is missing or outside the `u32` range.
+    ///
+    /// Missing or invalid issue numbers default to zero and missing summaries to an empty string.
+    #[must_use]
+    pub fn from_json_value(value: &Value) -> Option<Self> {
+        Some(Self {
+            id: IssueId::new(resource_id(value)?),
+            key_id: value
+                .get("keyId")
+                .or_else(|| value.get("key_id"))
+                .and_then(Value::as_i64)
+                .unwrap_or_default(),
+            summary: value
+                .get("summary")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+            description: value
+                .get("description")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+        })
     }
 }
 

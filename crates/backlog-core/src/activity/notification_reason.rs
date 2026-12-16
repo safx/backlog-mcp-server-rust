@@ -1,3 +1,5 @@
+//! Mapping between numeric notification codes and Backlog events.
+
 use serde::{Deserialize, Deserializer};
 use serde_repr::Serialize_repr;
 
@@ -9,32 +11,46 @@ use schemars::JsonSchema;
 /// Codes this crate does not know yet deserialize to [`NotificationReason::Unknown`]
 /// so that a newly added reason does not break the whole notification list.
 #[repr(i8)]
-#[derive(Eq, PartialEq, Debug, Clone, Copy, Serialize_repr)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize_repr)]
 #[cfg_attr(feature = "schemars", derive(JsonSchema))]
 #[non_exhaustive]
 pub enum NotificationReason {
+    /// No specific reason was supplied.
     NoReason = 0,
+    /// An issue was assigned to the recipient.
     AssignedToIssue = 1,
+    /// A comment was added to an issue.
     IssueCommented = 2,
+    /// An issue was created.
     IssueCreated = 3,
+    /// An issue was updated.
     IssueUpdated = 4,
+    /// A file was added.
     FileAdded = 5,
+    /// A user was added to the project.
     ProjectUserAdded = 6,
     // 7, 8 are reserved for future use
+    /// The API explicitly classified the event as other.
     Other = 9,
+    /// A pull request was assigned to the recipient.
     AssignedToPullRequest = 10,
+    /// A comment was added to a pull request.
     CommentAddedOnPullRequest = 11,
+    /// A pull request was opened.
     PullRequestAdded = 12,
+    /// A pull request was updated.
     PullRequestUpdated = 13,
+    /// A comment was added to a document.
     DocumentCommented = 14,
+    /// A reply was added to a document comment.
     DocumentCommentReplied = 15,
     /// Bulk issue creation (notification to the assignee)
     IssueMultiCreated = 16,
+    /// The recipient was mentioned in a document.
     DocumentMentioned = 17,
     /// Bulk issue creation (notification to other users)
     IssueMultiCreatedNotified = 18,
-    // ponytail: the original code is dropped and serializes back as -1; switch to a
-    // custom Unknown(i64) variant if callers ever need the raw value.
+    /// An unrecognized code. Its original value is discarded and serialized as `-1`.
     Unknown = -1,
 }
 
@@ -89,7 +105,7 @@ mod tests {
 
     #[test]
     fn test_all_notification_reasons() {
-        let test_cases = vec![
+        let test_cases = [
             (NotificationReason::NoReason, 0),
             (NotificationReason::AssignedToIssue, 1),
             (NotificationReason::IssueCommented, 2),
@@ -123,6 +139,11 @@ mod tests {
         for json in ["7", "19", "1000", "-5"] {
             let reason: NotificationReason = serde_json::from_str(json).unwrap();
             assert_eq!(reason, NotificationReason::Unknown, "code {json}");
+            assert_eq!(
+                serde_json::to_string(&reason).expect("numeric reason"),
+                "-1",
+                "code {json}"
+            );
         }
     }
 }

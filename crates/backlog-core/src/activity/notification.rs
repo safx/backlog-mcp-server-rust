@@ -1,43 +1,54 @@
-use crate::User;
-use crate::identifier::NotificationId;
-use chrono::{DateTime, Utc};
-use serde::{Deserialize, Serialize};
+//! Notifications returned on their own or as part of an activity.
 
 use super::NotificationReason;
+use crate::{User, identifier::NotificationId};
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
-/// Unified notification structure that supports all notification contexts
-#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
+/// A notification whose related resources depend on the event and endpoint.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Notification {
+    /// ID of this notification.
     pub id: NotificationId,
+    /// Whether the recipient has read this notification.
     pub already_read: bool,
+    /// Event that triggered the notification.
     pub reason: NotificationReason,
-    /// Omitted in some documented activity payloads.
+    /// Whether the related resource was read, when provided by the endpoint.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub resource_already_read: Option<bool>,
 
-    // Optional fields depending on context
+    /// User associated with the notification in an activity response.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub user: Option<User>,
 
+    /// Related project data, if available.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub project: Option<serde_json::Value>, // Will be Project in Phase 2
+    pub project: Option<Value>,
 
+    /// Issue referenced by the notification.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub issue: Option<serde_json::Value>, // Will be Issue in Phase 2
+    pub issue: Option<Value>,
 
+    /// Issue comment that triggered the notification.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub comment: Option<serde_json::Value>, // Will be Comment in Phase 2
+    pub comment: Option<Value>,
 
+    /// Pull request referenced by the notification.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub pull_request: Option<serde_json::Value>,
+    pub pull_request: Option<Value>,
 
+    /// Pull request comment that triggered the notification.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub pull_request_comment: Option<serde_json::Value>,
+    pub pull_request_comment: Option<Value>,
 
+    /// User who sent the notification.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sender: Option<User>,
 
+    /// Time the notification was created, when supplied.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub created: Option<DateTime<Utc>>,
 }

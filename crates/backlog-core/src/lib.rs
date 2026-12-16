@@ -1,7 +1,28 @@
+//! Shared identifiers, dates and response types for Backlog clients.
+//!
+//! Parse user input into a key or a numeric identifier before building a request.
+//! [`ApiDate`] formats request dates, while [`Date`] represents calendar dates
+//! returned in response fields.
+//!
+//! # Examples
+//!
+//! ```
+//! # fn main() -> backlog_core::Result<()> {
+//! use backlog_core::{IssueKey, id::ProjectId, identifier::Identifier};
+//!
+//! let key: IssueKey = "BLG-42".parse()?;
+//! assert_eq!(key.project_key().as_ref(), "BLG");
+//! let project: ProjectId = "17".parse()?;
+//! assert_eq!(project.value(), 17);
+//! # Ok(())
+//! # }
+//! ```
+
 mod active_type_id;
 pub mod activity;
 mod api_date;
 pub mod date;
+mod deserialize;
 mod error;
 mod file_type;
 pub mod identifier;
@@ -38,8 +59,8 @@ pub use star::Star;
 pub use text_formatting_rule::TextFormattingRule;
 pub use user::User;
 
-// Re-export identifiers under `id` namespace
 pub mod id {
+    //! Short import paths for the resource IDs in [`crate::identifier`].
     pub use crate::identifier::{
         ActivityId, ActivityTypeId, AttachmentId, CategoryId, CommentId, CustomFieldId,
         CustomFieldItemId, CustomListItemId, DocumentAttachmentId, DocumentId, ExternalFileLinkId,

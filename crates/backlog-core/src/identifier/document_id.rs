@@ -1,28 +1,30 @@
-use crate::error::Error;
-use crate::identifier::Identifier;
-use regex::Regex;
+use super::Identifier;
+use crate::Error;
 use serde::{Deserialize, Serialize};
-use std::{str::FromStr, sync::LazyLock};
+use std::{fmt, str::FromStr};
 
 #[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 
-/// Length of document ID hex string (32 lowercase hex characters)
+/// Backlog document IDs are written as 32 lowercase hexadecimal digits.
 const DOCUMENT_ID_HEX_LENGTH: usize = 32;
 
-// NOTE: Regex uses {32} which must match DOCUMENT_ID_HEX_LENGTH
-static DOCUMENT_ID_REGEXP: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[0-9a-f]{32}$").expect("valid regex pattern"));
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// A document identifier, preserved verbatim when read from a Backlog response.
+///
+/// Use [`str::parse`] to validate user input and [`DocumentId::as_str`] to borrow the ID.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schemars", derive(JsonSchema))]
 pub struct DocumentId(String);
 
 impl DocumentId {
+    /// Wraps an existing ID without validating its length or characters.
+    #[must_use]
     pub fn unsafe_new(value: String) -> Self {
         Self(value)
     }
 
+    /// Borrows the document ID without copying the string.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -30,6 +32,8 @@ impl DocumentId {
 
 impl Identifier for DocumentId {
     type Id = String;
+
+    /// Copies the ID. Use [`DocumentId::as_str`] to borrow it instead.
     fn value(&self) -> Self::Id {
         self.0.clone()
     }
@@ -38,24 +42,34 @@ impl Identifier for DocumentId {
 impl FromStr for DocumentId {
     type Err = Error;
 
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidDocumentId`] unless the input has 32 lowercase hexadecimal digits.
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        // Length check is redundant with regex {32}, but uses constant for consistency
-        if s.len() != DOCUMENT_ID_HEX_LENGTH || !DOCUMENT_ID_REGEXP.is_match(s) {
-            return Err(Error::InvalidDocumentId(s.to_string()));
+        if s.len() != DOCUMENT_ID_HEX_LENGTH
+            || !s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+        {
+            return Err(Error::InvalidDocumentId(s.to_owned()));
         }
-        Ok(DocumentId(s.to_string()))
+        Ok(Self(s.to_owned()))
+    }
+}
+
+impl From<DocumentId> for String {
+    fn from(id: DocumentId) -> Self {
+        id.0
     }
 }
 
 impl AsRef<str> for DocumentId {
     fn as_ref(&self) -> &str {
-        &self.0
+        self.as_str()
     }
 }
 
-impl std::fmt::Display for DocumentId {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.0)
+impl fmt::Display for DocumentId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
     }
 }
 

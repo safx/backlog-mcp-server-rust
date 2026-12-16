@@ -1,11 +1,14 @@
 use serde::{Deserialize, Serialize};
 
-/// Represents a Nulab account
-#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
+/// A Nulab account linked to a Backlog user.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NulabAccount {
+    /// Account identifier assigned by Nulab.
     pub nulab_id: String,
+    /// Display name on the linked account.
     pub name: String,
+    /// Unique name of the Nulab account.
     pub unique_id: String,
 }
 

@@ -1,34 +1,62 @@
 use serde_repr::{Deserialize_repr, Serialize_repr};
+
+/// Activity codes recognized by Backlog activity filters.
 #[repr(i64)]
 #[derive(
     Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Serialize_repr, Deserialize_repr,
 )]
 pub enum ActiveTypeId {
+    /// An issue was created.
     IssueCreated = 1,
+    /// An issue was updated.
     IssueUpdated = 2,
+    /// A comment was added to an issue.
     IssueCommented = 3,
+    /// An issue was deleted.
     IssueDeleted = 4,
+    /// A wiki page was created.
     WikiCreated = 5,
+    /// A wiki page was updated.
     WikiUpdated = 6,
+    /// A wiki page was deleted.
     WikiDeleted = 7,
+    /// A shared file was added.
     FileAdded = 8,
+    /// A shared file was updated.
     FileUpdated = 9,
+    /// A shared file was deleted.
     FileDeleted = 10,
+    /// A revision was committed to Subversion.
     SVNCommitted = 11,
+    /// Commits were pushed to Git.
     GitPushed = 12,
+    /// A Git repository was created.
     GitRepositoryCreated = 13,
+    /// Several issues were updated together.
     IssueMultiUpdated = 14,
+    /// A user joined the project.
     ProjectUserAdded = 15,
+    /// A user was removed from the project.
     ProjectUserDeleted = 16,
+    /// A notification was added to a comment.
     CommentNotificationAdded = 17,
+    /// A pull request was opened.
     PullRequestAdded = 18,
+    /// A pull request was updated.
     PullRequestUpdated = 19,
+    /// A comment was added to a pull request.
     CommentAddedOnPullRequest = 20,
+    /// A pull request was deleted.
     PullRequestDeleted = 21,
+    /// A milestone was created.
     MilestoneCreated = 22,
+    /// A milestone was updated.
     MilestoneUpdated = 23,
+    /// A milestone was deleted.
     MilestoneDeleted = 24,
+    /// A group joined the project.
     ProjectGroupAdded = 25,
+    /// A group was removed from the project.
     ProjectGroupDeleted = 26,
 }
 
@@ -38,7 +66,7 @@ mod tests {
 
     #[test]
     fn test_all_variants_serialize_deserialize() {
-        let test_cases = vec![
+        let test_cases = [
             (ActiveTypeId::IssueCreated, 1),
             (ActiveTypeId::IssueUpdated, 2),
             (ActiveTypeId::IssueCommented, 3),

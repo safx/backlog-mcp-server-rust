@@ -1,37 +1,39 @@
-use crate::error::Error;
-use crate::identifier::{Identifier, IssueId};
-use crate::issue_key::IssueKey;
+use crate::{Error, IssueKey, identifier::IssueId};
 use serde::{Deserialize, Serialize};
-use std::fmt;
-use std::num::NonZeroU32;
-use std::str::FromStr;
+use std::{fmt, num::NonZeroU32, str::FromStr};
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(untagged)] // To allow deserializing from either a number (ID) or string (Key)
+/// An issue specified by numeric ID or a key such as `BLG-42`.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(untagged)]
 pub enum IssueIdOrKey {
+    /// A numeric issue ID.
     Id(IssueId),
+    /// The issue key as supplied by the caller.
     Key(IssueKey),
 }
 
 impl FromStr for IssueIdOrKey {
     type Err = Error;
 
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidIssueIdOrKey`] if the input is neither a positive ID
+    /// nor a valid issue key.
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        if let Ok(id_val) = NonZeroU32::from_str(s) {
-            return Ok(IssueIdOrKey::Id(IssueId::new(id_val.into())));
+        if let Ok(id) = s.parse::<NonZeroU32>() {
+            return Ok(Self::Id(IssueId::new(id.get())));
         }
-        match IssueKey::from_str(s) {
-            Ok(key) => Ok(IssueIdOrKey::Key(key)),
-            Err(_) => Err(Error::InvalidIssueIdOrKey(s.to_string())),
-        }
+        s.parse()
+            .map(Self::Key)
+            .map_err(|_| Error::InvalidIssueIdOrKey(s.to_owned()))
     }
 }
 
 impl fmt::Display for IssueIdOrKey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            IssueIdOrKey::Id(id) => write!(f, "{}", id.value()),
-            IssueIdOrKey::Key(key) => write!(f, "{key}"),
+            Self::Id(id) => write!(f, "{id}"),
+            Self::Key(key) => write!(f, "{key}"),
         }
     }
 }
@@ -48,8 +50,6 @@ impl From<IssueKey> for IssueIdOrKey {
     }
 }
 
-// This allows IssueIdOrKey to be easily converted to a String,
-// which is useful for constructing URL paths.
 impl From<IssueIdOrKey> for String {
     fn from(val: IssueIdOrKey) -> Self {
         val.to_string()
@@ -111,8 +111,10 @@ mod tests {
         assert_eq!(id_or_key_from_id, IssueIdOrKey::Id(IssueId::new(1)));
 
         let issue_key = IssueKey::from_str("PROJ-2").unwrap();
-        let id_or_key_from_key: IssueIdOrKey = issue_key.clone().into(); // Clone because IssueKey might not be Copy
-        assert_eq!(id_or_key_from_key, IssueIdOrKey::Key(issue_key));
+        let id_or_key_from_key: IssueIdOrKey = issue_key.into();
+        assert!(
+            matches!(id_or_key_from_key, IssueIdOrKey::Key(key) if key.to_string() == "PROJ-2")
+        );
     }
 
     #[test]
@@ -128,7 +130,6 @@ mod tests {
     fn test_serde_id() {
         let id_or_key = IssueIdOrKey::Id(IssueId::new(123));
         let serialized = serde_json::to_string(&id_or_key).unwrap();
-        // Based on #[serde(untagged)] and IssueId serializing as a number
         assert_eq!(serialized, "123");
         let deserialized: IssueIdOrKey = serde_json::from_str(&serialized).unwrap();
         assert_eq!(deserialized, id_or_key);
@@ -139,7 +140,6 @@ mod tests {
         let issue_key = IssueKey::from_str("BLG-123").unwrap();
         let id_or_key = IssueIdOrKey::Key(issue_key);
         let serialized = serde_json::to_string(&id_or_key).unwrap();
-        // Based on #[serde(untagged)] and IssueKey serializing as a string
         assert_eq!(serialized, "\"BLG-123\"");
         let deserialized: IssueIdOrKey = serde_json::from_str(&serialized).unwrap();
         assert_eq!(deserialized, id_or_key);
