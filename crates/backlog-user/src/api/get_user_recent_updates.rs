@@ -33,11 +33,9 @@ pub struct GetUserRecentUpdatesParams {
     pub activity_type_ids: Option<Vec<ActivityTypeId>>,
 
     /// Get activities with ID greater than this value (for pagination)
-    #[form(name = "minId")]
     pub min_id: Option<i64>,
 
     /// Get activities with ID less than this value (for pagination)
-    #[form(name = "maxId")]
     pub max_id: Option<i64>,
 
     /// Maximum number of results to return (default: 20, max: 100)
@@ -62,7 +60,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_get_user_recent_updates_params_path() {
+    fn test_get_user_recent_updates_params_path() -> backlog_api_core::Result<()> {
         let params = GetUserRecentUpdatesParams {
             user_id: UserId::from(12345),
             activity_type_ids: None,
@@ -72,6 +70,41 @@ mod tests {
             order: None,
         };
 
-        assert_eq!(params.path(), "/api/v2/users/12345/activities");
+        assert!(params.to_form().is_empty());
+        let request = params.to_http_request(&"https://example.com".parse()?)?;
+        assert_eq!(request.uri().path(), "/api/v2/users/12345/activities");
+        assert_eq!(request.uri().query(), None);
+        Ok(())
+    }
+
+    #[test]
+    fn recent_updates_preserve_activity_ids_and_empty_order() -> backlog_api_core::Result<()> {
+        let params = GetUserRecentUpdatesParams {
+            user_id: UserId::from(42),
+            activity_type_ids: Some(vec![
+                ActivityTypeId::from(2),
+                ActivityTypeId::from(1),
+                ActivityTypeId::from(2),
+            ]),
+            min_id: Some(-1),
+            max_id: Some(200),
+            count: Some(25),
+            order: Some(String::new()),
+        };
+        let form = params.to_form();
+        assert_eq!(form, Vec::<(String, String)>::from(&params));
+        assert_eq!(
+            serde_json::to_value(form)?,
+            serde_json::to_value(params.to_query())?
+        );
+        let request = params.to_http_request(&"https://example.com".parse()?)?;
+        assert_eq!(
+            request.uri().query(),
+            Some(concat!(
+                "activityTypeId%5B%5D=2&activityTypeId%5B%5D=1&activityTypeId%5B%5D=2",
+                "&minId=-1&maxId=200&count=25&order="
+            ))
+        );
+        Ok(())
     }
 }

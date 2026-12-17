@@ -3,3 +3,7 @@
 pub use backlog_watching::{
     GetWatchingCountResponse, GetWatchingListResponse, Watching, WatchingCount, WatchingType,
 };
+
+#[cfg(test)]
+#[path = "watching_test.rs"]
+mod tests;

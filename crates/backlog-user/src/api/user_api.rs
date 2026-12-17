@@ -113,24 +113,24 @@ impl UserApi {
     ) -> Result<crate::models::GetWatchingCountResponse> {
         self.0.execute(params).await
     }
+}
 
-    /// Mark a notification as read.
+#[cfg(feature = "writable")]
+impl UserApi {
+    /// Marks a notification as read.
     ///
     /// Corresponds to `POST /api/v2/notifications/:id/markAsRead`.
-    #[cfg(feature = "writable")]
     pub async fn mark_notification_as_read(
         &self,
         notification_id: impl Into<backlog_core::identifier::NotificationId>,
     ) -> Result<()> {
         let params = super::MarkNotificationAsReadParams::new(notification_id);
-        self.0.execute_no_content(params).await?;
-        Ok(())
+        self.0.execute_no_content(params).await
     }
 
-    /// Reset unread notification count by marking all notifications as read.
+    /// Marks all notifications as read and returns the count reported by Backlog.
     ///
     /// Corresponds to `POST /api/v2/notifications/markAsRead`.
-    #[cfg(feature = "writable")]
     pub async fn reset_unread_notification_count(
         &self,
     ) -> Result<crate::models::NotificationCount> {

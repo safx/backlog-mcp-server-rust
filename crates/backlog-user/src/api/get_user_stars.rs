@@ -35,6 +35,7 @@ impl fmt::Display for StarOrder {
 ///     .with_order(StarOrder::Desc);
 /// ```
 #[derive(Debug, Clone, Serialize, ToFormParams)]
+#[serde(rename_all = "camelCase")]
 pub struct GetUserStarsParams {
     /// User ID
     #[form(skip)]
@@ -42,13 +43,11 @@ pub struct GetUserStarsParams {
     pub user_id: UserId,
 
     /// Get stars with ID greater than this value (for pagination)
-    #[form(name = "minId")]
-    #[serde(rename = "minId", skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub min_id: Option<u64>,
 
     /// Get stars with ID less than this value (for pagination)
-    #[form(name = "maxId")]
-    #[serde(rename = "maxId", skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub max_id: Option<u64>,
 
     /// Maximum number of results to return (1-100, default: 20)
@@ -116,7 +115,7 @@ mod tests {
     use backlog_core::identifier::Identifier;
 
     #[test]
-    fn test_get_user_stars_params_basic() {
+    fn test_get_user_stars_params_basic() -> backlog_api_core::Result<()> {
         let params = GetUserStarsParams::new(12345u32);
 
         assert_eq!(params.user_id.value(), 12345);
@@ -125,6 +124,10 @@ mod tests {
         assert!(params.max_id.is_none());
         assert!(params.count.is_none());
         assert!(params.order.is_none());
+        assert!(params.to_form().is_empty());
+        let request = params.to_http_request(&"https://example.com".parse()?)?;
+        assert_eq!(request.uri().query(), None);
+        Ok(())
     }
 
     #[test]
@@ -166,14 +169,33 @@ mod tests {
     }
 
     #[test]
-    fn test_params_to_form() {
+    fn test_params_to_form() -> backlog_api_core::Result<()> {
         let params = GetUserStarsParams::new(12345u32)
             .with_min_id(100)
+            .with_max_id(200)
             .with_count(25)
             .with_order(StarOrder::Desc);
 
-        let _form = params.to_form();
-        // ToFormParams macro generates the correct form structure
-        // We'll verify this works correctly through integration tests
+        let form = params.to_form();
+        assert_eq!(form, Vec::<(String, String)>::from(&params));
+        assert_eq!(
+            serde_json::to_value(form)?,
+            serde_json::json!([
+                ["minId", "100"],
+                ["maxId", "200"],
+                ["count", "25"],
+                ["order", "desc"]
+            ])
+        );
+        assert_eq!(
+            serde_json::to_value(params.to_query())?,
+            serde_json::json!({"minId": 100, "maxId": 200, "count": 25, "order": "desc"})
+        );
+        let request = params.to_http_request(&"https://example.com".parse()?)?;
+        assert_eq!(
+            request.uri().query(),
+            Some("minId=100&maxId=200&count=25&order=desc")
+        );
+        Ok(())
     }
 }

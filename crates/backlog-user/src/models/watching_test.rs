@@ -1,113 +1,99 @@
-#[cfg(test)]
-mod watching_tests {
-    use serde_json;
+use super::{Watching, WatchingCount, WatchingType};
+use crate::{GetWatchingCountResponse, GetWatchingListResponse};
+use backlog_core::identifier::WatchingId;
 
-    use backlog_core::identifier::Identifier;
+#[test]
+fn test_deserialize_minimal_watching() -> serde_json::Result<()> {
+    let json = r#"{
+        "id": 123,
+        "resourceAlreadyRead": false,
+        "type": "issue",
+        "created": "2023-01-01T00:00:00Z",
+        "updated": "2023-01-01T00:00:00Z"
+    }"#;
 
-    use crate::models::watching::{Watching, WatchingType};
+    let watching: Watching = serde_json::from_str(json)?;
+    assert_eq!(watching.id, WatchingId::from(123));
+    assert!(!watching.resource_already_read);
+    assert_eq!(watching.watching_type, WatchingType::Issue);
+    assert!(watching.note.is_none());
+    assert!(watching.issue.is_none());
+    assert!(watching.last_content_updated.is_none());
+    Ok(())
+}
 
-    #[test]
-    fn test_deserialize_minimal_watching() {
-        let json = r#"{
-            "id": 123,
-            "resourceAlreadyRead": false,
+#[test]
+fn test_deserialize_watching_with_note() -> serde_json::Result<()> {
+    let json = r#"{
+        "id": 456,
+        "resourceAlreadyRead": true,
+        "note": "Important issue to track",
+        "type": "issue",
+        "lastContentUpdated": "2023-01-02T12:00:00Z",
+        "created": "2023-01-01T00:00:00Z",
+        "updated": "2023-01-02T00:00:00Z"
+    }"#;
+
+    let watching: Watching = serde_json::from_str(json)?;
+    assert_eq!(watching.id, WatchingId::from(456));
+    assert!(watching.resource_already_read);
+    assert_eq!(watching.note.as_deref(), Some("Important issue to track"));
+    assert!(watching.last_content_updated.is_some());
+    Ok(())
+}
+
+#[test]
+fn test_watching_type_serialization() -> serde_json::Result<()> {
+    let kind = WatchingType::Issue;
+    assert_eq!(serde_json::to_string(&kind)?, r#""issue""#);
+    assert_eq!(serde_json::from_str::<WatchingType>(r#""issue""#)?, kind);
+    Ok(())
+}
+
+#[test]
+fn test_deserialize_watching_list() -> serde_json::Result<()> {
+    let json = r#"[
+        {
+            "id": 1,
             "type": "issue",
             "created": "2023-01-01T00:00:00Z",
             "updated": "2023-01-01T00:00:00Z"
-        }"#;
-
-        let result: Result<Watching, _> = serde_json::from_str(json);
-        assert!(result.is_ok());
-
-        let watching = result.expect("valid JSON should deserialize");
-        assert_eq!(watching.id.value(), 123);
-        assert!(!watching.resource_already_read);
-        assert_eq!(watching.watching_type, WatchingType::Issue);
-        assert!(watching.note.is_none());
-        assert!(watching.issue.is_none());
-        assert!(watching.last_content_updated.is_none());
-    }
-
-    #[test]
-    fn test_deserialize_watching_with_note() {
-        let json = r#"{
-            "id": 456,
+        },
+        {
+            "id": 2,
+            "note": null,
+            "alreadyRead": true,
             "resourceAlreadyRead": true,
-            "note": "Important issue to track",
             "type": "issue",
-            "lastContentUpdated": "2023-01-02T12:00:00Z",
-            "created": "2023-01-01T00:00:00Z",
+            "created": "2023-01-02T00:00:00Z",
             "updated": "2023-01-02T00:00:00Z"
-        }"#;
+        }
+    ]"#;
 
-        let result: Result<Watching, _> = serde_json::from_str(json);
-        assert!(result.is_ok());
+    let watchings: GetWatchingListResponse = serde_json::from_str(json)?;
+    assert_eq!(watchings.len(), 2);
+    assert_eq!(watchings[0].id, WatchingId::from(1));
+    assert!(!watchings[0].already_read);
+    assert!(!watchings[0].resource_already_read);
+    assert_eq!(watchings[1].id, WatchingId::from(2));
+    assert!(watchings[1].already_read);
+    assert!(watchings[1].resource_already_read);
+    assert!(watchings[1].note.is_none());
+    Ok(())
+}
 
-        let watching = result.expect("valid JSON should deserialize");
-        assert_eq!(watching.id.value(), 456);
-        assert!(watching.resource_already_read);
-        assert_eq!(watching.note, Some("Important issue to track".to_string()));
-        assert!(watching.last_content_updated.is_some());
-    }
+#[test]
+fn test_watching_count_deserialization() -> serde_json::Result<()> {
+    let json = r#"{"count": 138}"#;
+    let watching_count: GetWatchingCountResponse = serde_json::from_str(json)?;
+    assert_eq!(watching_count, WatchingCount { count: 138 });
+    Ok(())
+}
 
-    #[test]
-    fn test_watching_type_serialization() {
-        assert_eq!(
-            serde_json::to_string(&WatchingType::Issue)
-                .expect("WatchingType::Issue should serialize"),
-            r#""issue""#
-        );
-
-        let result: Result<WatchingType, _> = serde_json::from_str(r#""issue""#);
-        assert!(result.is_ok());
-        assert_eq!(result.expect("valid JSON should deserialize"), WatchingType::Issue);
-    }
-
-    #[test]
-    fn test_deserialize_watching_list() {
-        let json = r#"[
-            {
-                "id": 1,
-                "resourceAlreadyRead": false,
-                "type": "issue",
-                "created": "2023-01-01T00:00:00Z",
-                "updated": "2023-01-01T00:00:00Z"
-            },
-            {
-                "id": 2,
-                "resourceAlreadyRead": true,
-                "type": "issue",
-                "created": "2023-01-02T00:00:00Z",
-                "updated": "2023-01-02T00:00:00Z"
-            }
-        ]"#;
-
-        let result: Result<Vec<Watching>, _> = serde_json::from_str(json);
-        assert!(result.is_ok());
-
-        let watchings = result.expect("valid JSON should deserialize");
-        assert_eq!(watchings.len(), 2);
-        assert_eq!(watchings[0].id.value(), 1);
-        assert_eq!(watchings[1].id.value(), 2);
-    }
-
-    #[test]
-    fn test_watching_count_deserialization() {
-        let json = r#"{"count": 138}"#;
-        let result: Result<crate::models::watching::WatchingCount, _> = serde_json::from_str(json);
-        assert!(result.is_ok());
-
-        let watching_count = result.expect("valid JSON should deserialize");
-        assert_eq!(watching_count.count, 138);
-    }
-
-    #[test]
-    fn test_watching_count_zero() {
-        let json = r#"{"count": 0}"#;
-        let result: Result<crate::models::watching::WatchingCount, _> = serde_json::from_str(json);
-        assert!(result.is_ok());
-
-        let watching_count = result.expect("valid JSON should deserialize");
-        assert_eq!(watching_count.count, 0);
-    }
+#[test]
+fn test_watching_count_zero() -> serde_json::Result<()> {
+    let json = r#"{"count": 0}"#;
+    let watching_count: GetWatchingCountResponse = serde_json::from_str(json)?;
+    assert_eq!(watching_count, WatchingCount { count: 0 });
+    Ok(())
 }
