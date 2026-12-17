@@ -1,14 +1,9 @@
-#[cfg(feature = "writable")]
 use backlog_api_core::{HttpMethod, IntoRequest};
-#[cfg(feature = "writable")]
 use backlog_core::ProjectIdOrKey;
-#[cfg(feature = "writable")]
 use serde::Serialize;
 
-#[cfg(feature = "writable")]
 pub type AddIssueTypeResponse = backlog_domain_models::IssueType;
 
-#[cfg(feature = "writable")]
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AddIssueTypeParams {
@@ -22,7 +17,6 @@ pub struct AddIssueTypeParams {
     pub template_description: Option<String>,
 }
 
-#[cfg(feature = "writable")]
 impl AddIssueTypeParams {
     pub fn new(
         project_id_or_key: impl Into<ProjectIdOrKey>,
@@ -39,7 +33,6 @@ impl AddIssueTypeParams {
     }
 }
 
-#[cfg(feature = "writable")]
 impl IntoRequest for AddIssueTypeParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Post

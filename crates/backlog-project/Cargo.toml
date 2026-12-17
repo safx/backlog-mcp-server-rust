@@ -9,7 +9,7 @@ default = ["client"]
 # `ProjectApi`, which sends requests with `backlog-client`. Without it, the crate provides the
 # parameter and response types for `IntoRequest::to_http_request` and `parse_response`.
 client = ["dep:backlog-client"]
-writable = ["backlog-client?/writable"]
+writable = ["backlog-client?/writable", "dep:backlog-issue"]
 schemars = ["dep:schemars", "backlog-core/schemars", "backlog-domain-models/schemars"]
 
 [dependencies]
@@ -18,18 +18,15 @@ backlog-core = { path = "../backlog-core" }
 backlog-api-core = { path = "../backlog-api-core", default-features = false }
 backlog-domain-models = { path = "../backlog-domain-models" }
 backlog-api-macros = { path = "../backlog-api-macros" }
-backlog-issue = { path = "../backlog-issue", default-features = false }
+backlog-issue = { path = "../backlog-issue", default-features = false, optional = true }
 backlog-space = { path = "../backlog-space", default-features = false }
 chrono = { workspace = true }
 serde = { workspace = true }
-serde_json = { workspace = true }
 derive_builder = { workspace = true }
 schemars = { workspace = true, optional = true }
 
 [dev-dependencies]
 backlog-client = { path = "../backlog-client", features = ["test-utils"] }
-backlog-issue = { path = "../backlog-issue" }
-backlog-space = { path = "../backlog-space" }
 wiremock = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 serde_json = { workspace = true }

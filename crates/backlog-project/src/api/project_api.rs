@@ -3,46 +3,43 @@ use backlog_client::Client;
 #[cfg(feature = "writable")]
 use backlog_domain_models::Milestone;
 
-use crate::api::{
+#[cfg(feature = "writable")]
+use super::{
+    AddCategoryParams, AddCategoryResponse, AddCustomFieldParams, AddCustomFieldResponse,
+    AddIssueTypeParams, AddIssueTypeResponse, AddListItemToCustomFieldParams,
+    AddListItemToCustomFieldResponse, AddMilestoneParams, AddProjectAdministratorParams,
+    AddProjectAdministratorResponse, AddProjectParams, AddProjectResponse, AddProjectTeamParams,
+    AddProjectTeamResponse, AddProjectUserParams, AddProjectUserResponse, AddStatusParams,
+    AddStatusResponse, DeleteCategoryParams, DeleteCategoryResponse, DeleteCustomFieldParams,
+    DeleteCustomFieldResponse, DeleteIssueTypeParams, DeleteIssueTypeResponse,
+    DeleteListItemFromCustomFieldParams, DeleteListItemFromCustomFieldResponse,
+    DeleteProjectAdministratorParams, DeleteProjectAdministratorResponse, DeleteProjectParams,
+    DeleteProjectResponse, DeleteProjectTeamParams, DeleteProjectTeamResponse,
+    DeleteProjectUserParams, DeleteProjectUserResponse, DeleteStatusParams, DeleteStatusResponse,
+    DeleteVersionParams, DeleteVersionResponse, UpdateCategoryParams, UpdateCategoryResponse,
+    UpdateCustomFieldParams, UpdateCustomFieldResponse, UpdateIssueTypeParams,
+    UpdateIssueTypeResponse, UpdateListItemToCustomFieldParams,
+    UpdateListItemToCustomFieldResponse, UpdateProjectParams, UpdateProjectResponse,
+    UpdateStatusOrderParams, UpdateStatusOrderResponse, UpdateStatusParams, UpdateStatusResponse,
+    UpdateVersionParams, UpdateVersionResponse,
+};
+use super::{
     GetCategoryListParams, GetCategoryListResponse, GetCustomFieldListParams,
     GetCustomFieldListResponse, GetIssueTypeListParams, GetIssueTypeListResponse,
     GetMilestoneListParams, GetMilestoneListResponse, GetPriorityListParams,
     GetPriorityListResponse, GetProjectAdministratorListParams,
     GetProjectAdministratorListResponse, GetProjectDetailParams, GetProjectDetailResponse,
     GetProjectDiskUsageParams, GetProjectDiskUsageResponse, GetProjectIconParams,
-    GetProjectRecentUpdatesParams, GetProjectRecentUpdatesResponse, GetProjectTeamListParams,
-    GetProjectTeamListResponse, GetProjectUserListParams, GetProjectUserListResponse,
-    GetRecentlyViewedProjectsParams, GetRecentlyViewedProjectsResponse, GetResolutionListParams,
-    GetResolutionListResponse, GetStatusListParams, GetStatusListResponse,
-    get_project_list::{GetProjectListParams, GetProjectListResponse},
-};
-#[cfg(feature = "writable")]
-use crate::{
-    AddCategoryParams, AddCustomFieldParams, AddIssueTypeParams, AddListItemToCustomFieldParams,
-    AddMilestoneParams, AddProjectTeamParams, AddStatusParams, DeleteCategoryParams,
-    DeleteCustomFieldParams, DeleteIssueTypeParams, DeleteProjectTeamParams, DeleteVersionParams,
-    UpdateCategoryParams, UpdateIssueTypeParams, UpdateListItemToCustomFieldParams,
-    UpdateVersionParams,
-    api::{
-        AddCategoryResponse, AddCustomFieldResponse, AddIssueTypeResponse,
-        AddListItemToCustomFieldResponse, AddProjectAdministratorParams,
-        AddProjectAdministratorResponse, AddProjectParams, AddProjectResponse,
-        AddProjectTeamResponse, AddProjectUserParams, AddProjectUserResponse, AddStatusResponse,
-        DeleteCategoryResponse, DeleteCustomFieldResponse, DeleteIssueTypeResponse,
-        DeleteListItemFromCustomFieldParams, DeleteListItemFromCustomFieldResponse,
-        DeleteProjectAdministratorParams, DeleteProjectAdministratorResponse, DeleteProjectParams,
-        DeleteProjectResponse, DeleteProjectTeamResponse, DeleteProjectUserParams,
-        DeleteProjectUserResponse, DeleteStatusParams, DeleteStatusResponse, DeleteVersionResponse,
-        UpdateCategoryResponse, UpdateCustomFieldParams, UpdateCustomFieldResponse,
-        UpdateIssueTypeResponse, UpdateListItemToCustomFieldResponse, UpdateProjectParams,
-        UpdateProjectResponse, UpdateStatusOrderParams, UpdateStatusOrderResponse,
-        UpdateStatusParams, UpdateStatusResponse, UpdateVersionResponse,
-    },
+    GetProjectListParams, GetProjectListResponse, GetProjectRecentUpdatesParams,
+    GetProjectRecentUpdatesResponse, GetProjectTeamListParams, GetProjectTeamListResponse,
+    GetProjectUserListParams, GetProjectUserListResponse, GetRecentlyViewedProjectsParams,
+    GetRecentlyViewedProjectsResponse, GetResolutionListParams, GetResolutionListResponse,
+    GetStatusListParams, GetStatusListResponse,
 };
 
+/// Sends project requests using the configured Backlog client.
 pub struct ProjectApi(Client);
 
-// You should use `XxxxResponse` structs for the response types instead of models directly.
 impl ProjectApi {
     pub fn new(client: Client) -> Self {
         Self(client)
@@ -187,10 +184,22 @@ impl ProjectApi {
         self.0.execute(params).await
     }
 
+    /// Gets the list of teams in a project.
+    ///
+    /// Corresponds to `GET /api/v2/projects/:projectIdOrKey/teams`.
+    pub async fn get_project_team_list(
+        &self,
+        params: GetProjectTeamListParams,
+    ) -> Result<GetProjectTeamListResponse> {
+        self.0.execute(params).await
+    }
+}
+
+#[cfg(feature = "writable")]
+impl ProjectApi {
     /// Adds a category to a project.
     ///
     /// Corresponds to `POST /api/v2/projects/:projectIdOrKey/categories`.
-    #[cfg(feature = "writable")]
     pub async fn add_category(&self, params: AddCategoryParams) -> Result<AddCategoryResponse> {
         self.0.execute(params).await
     }
@@ -198,7 +207,6 @@ impl ProjectApi {
     /// Updates a category in a project.
     ///
     /// Corresponds to `PATCH /api/v2/projects/:projectIdOrKey/categories/:id`.
-    #[cfg(feature = "writable")]
     pub async fn update_category(
         &self,
         params: UpdateCategoryParams,
@@ -209,7 +217,6 @@ impl ProjectApi {
     /// Deletes a category from a project.
     ///
     /// Corresponds to `DELETE /api/v2/projects/:projectIdOrKey/categories/:id`.
-    #[cfg(feature = "writable")]
     pub async fn delete_category(
         &self,
         params: DeleteCategoryParams,
@@ -220,7 +227,6 @@ impl ProjectApi {
     /// Adds an issue type to a project.
     ///
     /// Corresponds to `POST /api/v2/projects/:projectIdOrKey/issueTypes`.
-    #[cfg(feature = "writable")]
     pub async fn add_issue_type(&self, params: AddIssueTypeParams) -> Result<AddIssueTypeResponse> {
         self.0.execute(params).await
     }
@@ -228,7 +234,6 @@ impl ProjectApi {
     /// Deletes an issue type from a project.
     ///
     /// Corresponds to `DELETE /api/v2/projects/:projectIdOrKey/issueTypes/:id`.
-    #[cfg(feature = "writable")]
     pub async fn delete_issue_type(
         &self,
         params: DeleteIssueTypeParams,
@@ -238,7 +243,6 @@ impl ProjectApi {
 
     /// Updates an issue type in a project.
     /// Corresponds to `PATCH /api/v2/projects/:projectIdOrKey/issueTypes/:id`.
-    #[cfg(feature = "writable")]
     pub async fn update_issue_type(
         &self,
         params: UpdateIssueTypeParams,
@@ -249,7 +253,6 @@ impl ProjectApi {
     /// Adds a version/milestone to a project.
     ///
     /// Corresponds to `POST /api/v2/projects/:projectIdOrKey/versions`.
-    #[cfg(feature = "writable")]
     pub async fn add_version(&self, params: AddMilestoneParams) -> Result<Milestone> {
         self.0.execute(params).await
     }
@@ -257,7 +260,6 @@ impl ProjectApi {
     /// Updates a version/milestone in a project.
     ///
     /// Corresponds to `PATCH /api/v2/projects/:projectIdOrKey/versions/:id`.
-    #[cfg(feature = "writable")]
     pub async fn update_version(
         &self,
         params: UpdateVersionParams,
@@ -268,7 +270,6 @@ impl ProjectApi {
     /// Deletes a version/milestone from a project.
     ///
     /// Corresponds to `DELETE /api/v2/projects/:projectIdOrKey/versions/:id`.
-    #[cfg(feature = "writable")]
     pub async fn delete_version(
         &self,
         params: DeleteVersionParams,
@@ -279,7 +280,6 @@ impl ProjectApi {
     /// Adds a status to a project.
     ///
     /// Corresponds to `POST /api/v2/projects/:projectIdOrKey/statuses`.
-    #[cfg(feature = "writable")]
     pub async fn add_status(&self, params: AddStatusParams) -> Result<AddStatusResponse> {
         self.0.execute(params).await
     }
@@ -287,7 +287,6 @@ impl ProjectApi {
     /// Updates a status in a project.
     ///
     /// Corresponds to `PATCH /api/v2/projects/:projectIdOrKey/statuses/:id`.
-    #[cfg(feature = "writable")]
     pub async fn update_status(&self, params: UpdateStatusParams) -> Result<UpdateStatusResponse> {
         self.0.execute(params).await
     }
@@ -295,7 +294,6 @@ impl ProjectApi {
     /// Deletes a status from a project.
     ///
     /// Corresponds to `DELETE /api/v2/projects/:projectIdOrKey/statuses/:id`.
-    #[cfg(feature = "writable")]
     pub async fn delete_status(&self, params: DeleteStatusParams) -> Result<DeleteStatusResponse> {
         self.0.execute(params).await
     }
@@ -303,7 +301,6 @@ impl ProjectApi {
     /// Updates the display order of statuses in a project.
     ///
     /// Corresponds to `PATCH /api/v2/projects/:projectIdOrKey/statuses/updateDisplayOrder`.
-    #[cfg(feature = "writable")]
     pub async fn update_status_order(
         &self,
         params: UpdateStatusOrderParams,
@@ -314,7 +311,6 @@ impl ProjectApi {
     /// Updates a custom field in a project.
     ///
     /// Corresponds to `PATCH /api/v2/projects/:projectIdOrKey/customFields/:id`.
-    #[cfg(feature = "writable")]
     pub async fn update_custom_field(
         &self,
         params: UpdateCustomFieldParams,
@@ -325,7 +321,6 @@ impl ProjectApi {
     /// Adds a custom field to a project.
     ///
     /// Corresponds to `POST /api/v2/projects/:projectIdOrKey/customFields`.
-    #[cfg(feature = "writable")]
     pub async fn add_custom_field(
         &self,
         params: AddCustomFieldParams,
@@ -336,7 +331,6 @@ impl ProjectApi {
     /// Deletes a custom field from a project.
     ///
     /// Corresponds to `DELETE /api/v2/projects/:projectIdOrKey/customFields/:id`.
-    #[cfg(feature = "writable")]
     pub async fn delete_custom_field(
         &self,
         params: DeleteCustomFieldParams,
@@ -350,7 +344,6 @@ impl ProjectApi {
     /// is disabled in settings. Calling API fails if specified custom field's type is not a list.
     ///
     /// Corresponds to `POST /api/v2/projects/:projectIdOrKey/customFields/:id/items`.
-    #[cfg(feature = "writable")]
     pub async fn add_list_item_to_custom_field(
         &self,
         params: AddListItemToCustomFieldParams,
@@ -364,7 +357,6 @@ impl ProjectApi {
     /// Calling API fails if specified custom field's type is not a list.
     ///
     /// Corresponds to `PATCH /api/v2/projects/:projectIdOrKey/customFields/:id/items/:itemId`.
-    #[cfg(feature = "writable")]
     pub async fn update_list_item_to_custom_field(
         &self,
         params: UpdateListItemToCustomFieldParams,
@@ -378,7 +370,6 @@ impl ProjectApi {
     /// Calling API fails if specified custom field's type is not a list.
     ///
     /// Corresponds to `DELETE /api/v2/projects/:projectIdOrKey/customFields/:id/items/:itemId`.
-    #[cfg(feature = "writable")]
     pub async fn delete_list_item_from_custom_field(
         &self,
         params: DeleteListItemFromCustomFieldParams,
@@ -386,20 +377,9 @@ impl ProjectApi {
         self.0.execute(params).await
     }
 
-    /// Gets the list of teams in a project.
-    ///
-    /// Corresponds to `GET /api/v2/projects/:projectIdOrKey/teams`.
-    pub async fn get_project_team_list(
-        &self,
-        params: GetProjectTeamListParams,
-    ) -> Result<GetProjectTeamListResponse> {
-        self.0.execute(params).await
-    }
-
     /// Adds a user to a project.
     ///
     /// Corresponds to `POST /api/v2/projects/:projectIdOrKey/users`.
-    #[cfg(feature = "writable")]
     pub async fn add_project_user(
         &self,
         params: AddProjectUserParams,
@@ -410,7 +390,6 @@ impl ProjectApi {
     /// Adds a user as a project administrator.
     ///
     /// Corresponds to `POST /api/v2/projects/:projectIdOrKey/administrators`.
-    #[cfg(feature = "writable")]
     pub async fn add_project_administrator(
         &self,
         params: AddProjectAdministratorParams,
@@ -421,7 +400,6 @@ impl ProjectApi {
     /// Removes a user from a project.
     ///
     /// Corresponds to `DELETE /api/v2/projects/:projectIdOrKey/users`.
-    #[cfg(feature = "writable")]
     pub async fn delete_project_user(
         &self,
         params: DeleteProjectUserParams,
@@ -432,7 +410,6 @@ impl ProjectApi {
     /// Removes an administrator from a project.
     ///
     /// Corresponds to `DELETE /api/v2/projects/:projectIdOrKey/administrators`.
-    #[cfg(feature = "writable")]
     pub async fn delete_project_administrator(
         &self,
         params: DeleteProjectAdministratorParams,
@@ -443,7 +420,6 @@ impl ProjectApi {
     /// Adds a team to a project.
     ///
     /// Corresponds to `POST /api/v2/projects/:projectIdOrKey/teams`.
-    #[cfg(feature = "writable")]
     pub async fn add_project_team(
         &self,
         params: AddProjectTeamParams,
@@ -454,7 +430,6 @@ impl ProjectApi {
     /// Removes a team from a project.
     ///
     /// Corresponds to `DELETE /api/v2/projects/:projectIdOrKey/teams`.
-    #[cfg(feature = "writable")]
     pub async fn delete_project_team(
         &self,
         params: DeleteProjectTeamParams,
@@ -465,7 +440,6 @@ impl ProjectApi {
     /// Updates a project.
     ///
     /// Corresponds to `PATCH /api/v2/projects/:projectIdOrKey`.
-    #[cfg(feature = "writable")]
     pub async fn update_project(
         &self,
         params: UpdateProjectParams,
@@ -476,7 +450,6 @@ impl ProjectApi {
     /// Adds a new project.
     ///
     /// Corresponds to `POST /api/v2/projects`.
-    #[cfg(feature = "writable")]
     pub async fn add_project(&self, params: AddProjectParams) -> Result<AddProjectResponse> {
         self.0.execute(params).await
     }
@@ -484,7 +457,6 @@ impl ProjectApi {
     /// Deletes a project.
     ///
     /// Corresponds to `DELETE /api/v2/projects/:projectIdOrKey`.
-    #[cfg(feature = "writable")]
     pub async fn delete_project(
         &self,
         params: DeleteProjectParams,

@@ -1,23 +1,17 @@
-#[cfg(feature = "writable")]
 use backlog_api_core::IntoRequest;
-#[cfg(feature = "writable")]
 use backlog_api_macros::ToFormParams;
-#[cfg(feature = "writable")]
 use backlog_core::{
     Date, ProjectIdOrKey,
     identifier::{CustomFieldId, IssueTypeId},
 };
-#[cfg(feature = "writable")]
 use backlog_domain_models::CustomFieldType;
 
 /// Response type for updating a custom field
-#[cfg(feature = "writable")]
 pub type UpdateCustomFieldResponse = CustomFieldType;
 
 /// Parameters for updating a custom field in a project.
 ///
 /// Corresponds to `PATCH /api/v2/projects/:projectIdOrKey/customFields/:id`.
-#[cfg(feature = "writable")]
 #[derive(Debug, Clone, ToFormParams)]
 pub struct UpdateCustomFieldParams {
     #[form(skip)]
@@ -55,7 +49,6 @@ pub struct UpdateCustomFieldParams {
     pub allow_add_item: Option<bool>,
 }
 
-#[cfg(feature = "writable")]
 impl UpdateCustomFieldParams {
     /// Creates new parameters for updating a custom field.
     pub fn new(
@@ -154,7 +147,6 @@ impl UpdateCustomFieldParams {
     }
 }
 
-#[cfg(feature = "writable")]
 impl IntoRequest for UpdateCustomFieldParams {
     fn path(&self) -> String {
         format!(

@@ -1,14 +1,9 @@
-#[cfg(feature = "writable")]
 use backlog_api_core::{HttpMethod, IntoRequest};
-#[cfg(feature = "writable")]
 use backlog_core::{ProjectIdOrKey, id::TeamId};
-#[cfg(feature = "writable")]
 use backlog_domain_models::Team;
-#[cfg(feature = "writable")]
 use serde::Serialize;
 
 /// Parameters for adding a team to a project.
-#[cfg(feature = "writable")]
 #[derive(Debug, Clone, Serialize)]
 pub struct AddProjectTeamParams {
     #[serde(skip)]
@@ -17,7 +12,6 @@ pub struct AddProjectTeamParams {
     pub team_id: TeamId,
 }
 
-#[cfg(feature = "writable")]
 impl IntoRequest for AddProjectTeamParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Post
@@ -33,5 +27,4 @@ impl IntoRequest for AddProjectTeamParams {
 }
 
 /// Response type for adding a team to a project.
-#[cfg(feature = "writable")]
 pub type AddProjectTeamResponse = Team;

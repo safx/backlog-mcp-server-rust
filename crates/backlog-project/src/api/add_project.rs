@@ -1,12 +1,9 @@
-#[cfg(feature = "writable")]
+use super::project_form::ProjectForm;
 use backlog_api_core::{HttpMethod, IntoRequest};
-#[cfg(feature = "writable")]
 use serde::Serialize;
 
-#[cfg(feature = "writable")]
 pub type AddProjectResponse = backlog_domain_models::Project;
 
-#[cfg(feature = "writable")]
 #[derive(Debug, Clone)]
 pub struct AddProjectParams {
     pub name: String,
@@ -25,7 +22,6 @@ pub struct AddProjectParams {
     pub use_dev_attributes: Option<bool>,
 }
 
-#[cfg(feature = "writable")]
 impl AddProjectParams {
     pub fn new(name: impl Into<String>, key: impl Into<String>) -> Self {
         Self {
@@ -105,62 +101,34 @@ impl AddProjectParams {
         self.use_dev_attributes = Some(enabled);
         self
     }
-}
 
-#[cfg(feature = "writable")]
-impl From<&AddProjectParams> for Vec<(String, String)> {
-    fn from(params: &AddProjectParams) -> Self {
-        let mut seq = Vec::new();
-        seq.push(("name".to_string(), params.name.clone()));
-        seq.push(("key".to_string(), params.key.clone()));
-
-        if let Some(enabled) = params.chart_enabled {
-            seq.push(("chartEnabled".to_string(), enabled.to_string()));
+    fn form(&self) -> ProjectForm<'_> {
+        ProjectForm {
+            name: Some(&self.name),
+            key: Some(&self.key),
+            chart_enabled: self.chart_enabled,
+            use_resolved_for_chart: self.use_resolved_for_chart,
+            subtasking_enabled: self.subtasking_enabled,
+            project_leader_can_edit_project_leader: self.project_leader_can_edit_project_leader,
+            use_wiki: self.use_wiki,
+            use_file_sharing: self.use_file_sharing,
+            use_wiki_tree_view: self.use_wiki_tree_view,
+            use_subversion: self.use_subversion,
+            use_git: self.use_git,
+            use_original_image_size_at_wiki: self.use_original_image_size_at_wiki,
+            text_formatting_rule: self.text_formatting_rule.as_deref().map(Into::into),
+            archived: None,
+            use_dev_attributes: self.use_dev_attributes,
         }
-        if let Some(enabled) = params.use_resolved_for_chart {
-            seq.push(("useResolvedForChart".to_string(), enabled.to_string()));
-        }
-        if let Some(enabled) = params.subtasking_enabled {
-            seq.push(("subtaskingEnabled".to_string(), enabled.to_string()));
-        }
-        if let Some(enabled) = params.project_leader_can_edit_project_leader {
-            seq.push((
-                "projectLeaderCanEditProjectLeader".to_string(),
-                enabled.to_string(),
-            ));
-        }
-        if let Some(enabled) = params.use_wiki {
-            seq.push(("useWiki".to_string(), enabled.to_string()));
-        }
-        if let Some(enabled) = params.use_file_sharing {
-            seq.push(("useFileSharing".to_string(), enabled.to_string()));
-        }
-        if let Some(enabled) = params.use_wiki_tree_view {
-            seq.push(("useWikiTreeView".to_string(), enabled.to_string()));
-        }
-        if let Some(enabled) = params.use_subversion {
-            seq.push(("useSubversion".to_string(), enabled.to_string()));
-        }
-        if let Some(enabled) = params.use_git {
-            seq.push(("useGit".to_string(), enabled.to_string()));
-        }
-        if let Some(enabled) = params.use_original_image_size_at_wiki {
-            seq.push((
-                "useOriginalImageSizeAtWiki".to_string(),
-                enabled.to_string(),
-            ));
-        }
-        if let Some(rule) = &params.text_formatting_rule {
-            seq.push(("textFormattingRule".to_string(), rule.clone()));
-        }
-        if let Some(enabled) = params.use_dev_attributes {
-            seq.push(("useDevAttributes".to_string(), enabled.to_string()));
-        }
-        seq
     }
 }
 
-#[cfg(feature = "writable")]
+impl From<&AddProjectParams> for Vec<(String, String)> {
+    fn from(params: &AddProjectParams) -> Self {
+        params.form().into_owned_pairs()
+    }
+}
+
 impl IntoRequest for AddProjectParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Post
@@ -171,7 +139,6 @@ impl IntoRequest for AddProjectParams {
     }
 
     fn to_form(&self) -> impl Serialize {
-        let params: Vec<(String, String)> = self.into();
-        params
+        self.form().into_pairs()
     }
 }

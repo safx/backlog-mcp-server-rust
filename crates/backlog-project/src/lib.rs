@@ -1,7 +1,11 @@
-pub mod api;
-//pub mod tests;
+//! Project endpoints and their request and response types.
+//!
+//! The [`api`] module exposes read requests with every feature set.
+//! Enable `writable` for write requests and `client` (enabled by default)
+//! to send requests through `ProjectApi`.
 
-// re-export domain models
+pub mod api;
+
 pub use backlog_domain_models::{
     Category, IssueType, Milestone, Priority, Project, Resolution, Status, Team,
 };

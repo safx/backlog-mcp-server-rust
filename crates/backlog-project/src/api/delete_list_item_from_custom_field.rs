@@ -1,14 +1,9 @@
-#[cfg(feature = "writable")]
 use backlog_api_core::{HttpMethod, IntoRequest};
-#[cfg(feature = "writable")]
 use backlog_core::ProjectIdOrKey;
-#[cfg(feature = "writable")]
 use backlog_core::identifier::{CustomFieldId, CustomFieldItemId};
-#[cfg(feature = "writable")]
 use backlog_domain_models::CustomFieldType;
 
 /// Response type for deleting a list item from a custom field.
-#[cfg(feature = "writable")]
 pub type DeleteListItemFromCustomFieldResponse = CustomFieldType;
 
 /// Parameters for deleting a list item from a custom field.
@@ -17,7 +12,6 @@ pub type DeleteListItemFromCustomFieldResponse = CustomFieldType;
 /// Calling API fails if specified custom field's type is not a list.
 ///
 /// Corresponds to `DELETE /api/v2/projects/:projectIdOrKey/customFields/:id/items/:itemId`.
-#[cfg(feature = "writable")]
 #[derive(Debug, Clone)]
 pub struct DeleteListItemFromCustomFieldParams {
     pub project_id_or_key: ProjectIdOrKey,
@@ -25,7 +19,6 @@ pub struct DeleteListItemFromCustomFieldParams {
     pub list_item_id: CustomFieldItemId,
 }
 
-#[cfg(feature = "writable")]
 impl DeleteListItemFromCustomFieldParams {
     /// Creates new parameters for deleting a list item from a custom field.
     pub fn new(
@@ -41,7 +34,6 @@ impl DeleteListItemFromCustomFieldParams {
     }
 }
 
-#[cfg(feature = "writable")]
 impl IntoRequest for DeleteListItemFromCustomFieldParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Delete

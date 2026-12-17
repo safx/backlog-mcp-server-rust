@@ -1,14 +1,10 @@
-#[cfg(feature = "writable")]
 use backlog_api_core::{HttpMethod, IntoRequest};
-#[cfg(feature = "writable")]
 use backlog_core::{ProjectIdOrKey, User};
-#[cfg(feature = "writable")]
 use serde::Serialize;
 
 /// Parameters for adding a project administrator.
 ///
 /// Corresponds to `POST /api/v2/projects/:projectIdOrKey/administrators`.
-#[cfg(feature = "writable")]
 #[derive(Debug, Clone, Serialize)]
 pub struct AddProjectAdministratorParams {
     #[serde(skip)]
@@ -17,7 +13,6 @@ pub struct AddProjectAdministratorParams {
     pub user_id: u32,
 }
 
-#[cfg(feature = "writable")]
 impl AddProjectAdministratorParams {
     /// Creates a new instance of `AddProjectAdministratorParams` with required parameters.
     pub fn new(project_id_or_key: impl Into<ProjectIdOrKey>, user_id: u32) -> Self {
@@ -29,10 +24,8 @@ impl AddProjectAdministratorParams {
 }
 
 /// Type alias for the response of `add_project_administrator` API.
-#[cfg(feature = "writable")]
 pub type AddProjectAdministratorResponse = User;
 
-#[cfg(feature = "writable")]
 impl IntoRequest for AddProjectAdministratorParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Post

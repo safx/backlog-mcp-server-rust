@@ -1,16 +1,11 @@
-#[cfg(feature = "writable")]
 use backlog_api_core::{HttpMethod, IntoRequest};
-#[cfg(feature = "writable")]
 use backlog_core::{ProjectIdOrKey, identifier::CustomFieldId};
-#[cfg(feature = "writable")]
 use backlog_domain_models::CustomFieldType;
-#[cfg(feature = "writable")]
 use serde::Serialize;
 
 /// Represents a successful response from adding a list item to a custom field.
 ///
 /// Corresponds to `POST /api/v2/projects/:projectIdOrKey/customFields/:id/items`.
-#[cfg(feature = "writable")]
 pub type AddListItemToCustomFieldResponse = CustomFieldType;
 
 /// Parameters for adding a list item to a list type custom field.
@@ -20,7 +15,6 @@ pub type AddListItemToCustomFieldResponse = CustomFieldType;
 /// is disabled in settings.
 ///
 /// Corresponds to `POST /api/v2/projects/:projectIdOrKey/customFields/:id/items`.
-#[cfg(feature = "writable")]
 #[derive(Debug, Clone, Serialize)]
 pub struct AddListItemToCustomFieldParams {
     #[serde(skip)]
@@ -30,7 +24,6 @@ pub struct AddListItemToCustomFieldParams {
     pub name: String,
 }
 
-#[cfg(feature = "writable")]
 impl AddListItemToCustomFieldParams {
     /// Creates new parameters for adding a list item to a custom field.
     pub fn new(
@@ -46,7 +39,6 @@ impl AddListItemToCustomFieldParams {
     }
 }
 
-#[cfg(feature = "writable")]
 impl IntoRequest for AddListItemToCustomFieldParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Post

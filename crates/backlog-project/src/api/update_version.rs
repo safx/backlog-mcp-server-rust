@@ -1,14 +1,9 @@
-#[cfg(feature = "writable")]
 use backlog_api_core::{HttpMethod, IntoRequest};
-#[cfg(feature = "writable")]
 use backlog_core::{ApiDate, ProjectIdOrKey};
-#[cfg(feature = "writable")]
 use serde::Serialize;
 
-#[cfg(feature = "writable")]
 pub type UpdateVersionResponse = backlog_domain_models::Milestone;
 
-#[cfg(feature = "writable")]
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateVersionParams {
@@ -27,7 +22,6 @@ pub struct UpdateVersionParams {
     pub archived: Option<bool>,
 }
 
-#[cfg(feature = "writable")]
 impl UpdateVersionParams {
     pub fn new(
         project_id_or_key: impl Into<ProjectIdOrKey>,
@@ -46,7 +40,6 @@ impl UpdateVersionParams {
     }
 }
 
-#[cfg(feature = "writable")]
 impl IntoRequest for UpdateVersionParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Patch

@@ -1,14 +1,9 @@
-#[cfg(feature = "writable")]
 use backlog_api_core::{HttpMethod, IntoRequest};
-#[cfg(feature = "writable")]
 use backlog_core::{ProjectIdOrKey, id::TeamId};
-#[cfg(feature = "writable")]
 use backlog_domain_models::Team;
-#[cfg(feature = "writable")]
 use serde::Serialize;
 
 /// Parameters for deleting a team from a project.
-#[cfg(feature = "writable")]
 #[derive(Debug, Clone, Serialize)]
 pub struct DeleteProjectTeamParams {
     #[serde(skip)]
@@ -17,7 +12,6 @@ pub struct DeleteProjectTeamParams {
     pub team_id: TeamId,
 }
 
-#[cfg(feature = "writable")]
 impl IntoRequest for DeleteProjectTeamParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Delete
@@ -33,5 +27,4 @@ impl IntoRequest for DeleteProjectTeamParams {
 }
 
 /// Response type for deleting a team from a project.
-#[cfg(feature = "writable")]
 pub type DeleteProjectTeamResponse = Team;

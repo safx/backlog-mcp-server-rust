@@ -1,16 +1,11 @@
-#[cfg(feature = "writable")]
 use backlog_api_core::{HttpMethod, IntoRequest};
-#[cfg(feature = "writable")]
 use backlog_core::{ProjectIdOrKey, identifier::CustomFieldId};
-#[cfg(feature = "writable")]
 use backlog_domain_models::CustomFieldType;
-#[cfg(feature = "writable")]
 use serde::Serialize;
 
 /// Represents a successful response from updating a list item in a custom field.
 ///
 /// Corresponds to `PATCH /api/v2/projects/:projectIdOrKey/customFields/:id/items/:itemId`.
-#[cfg(feature = "writable")]
 pub type UpdateListItemToCustomFieldResponse = CustomFieldType;
 
 /// Parameters for updating a list item in a list type custom field.
@@ -19,7 +14,6 @@ pub type UpdateListItemToCustomFieldResponse = CustomFieldType;
 /// Only administrators and project administrators can call this API.
 ///
 /// Corresponds to `PATCH /api/v2/projects/:projectIdOrKey/customFields/:id/items/:itemId`.
-#[cfg(feature = "writable")]
 #[derive(Debug, Clone, Serialize)]
 pub struct UpdateListItemToCustomFieldParams {
     #[serde(skip)]
@@ -31,7 +25,6 @@ pub struct UpdateListItemToCustomFieldParams {
     pub name: String,
 }
 
-#[cfg(feature = "writable")]
 impl UpdateListItemToCustomFieldParams {
     /// Creates new parameters for updating a list item in a custom field.
     pub fn new(
@@ -49,7 +42,6 @@ impl UpdateListItemToCustomFieldParams {
     }
 }
 
-#[cfg(feature = "writable")]
 impl IntoRequest for UpdateListItemToCustomFieldParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Patch

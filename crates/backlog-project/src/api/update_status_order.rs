@@ -1,17 +1,10 @@
-#[cfg(feature = "writable")]
 use backlog_api_core::{HttpMethod, IntoRequest};
-#[cfg(feature = "writable")]
+use backlog_api_macros::ToFormParams;
 use backlog_core::ProjectIdOrKey;
-#[cfg(feature = "writable")]
 use serde::Serialize;
 
-#[cfg(feature = "writable")]
-use backlog_api_macros::ToFormParams;
-
-#[cfg(feature = "writable")]
 pub type UpdateStatusOrderResponse = Vec<backlog_domain_models::Status>;
 
-#[cfg(feature = "writable")]
 #[derive(Debug, Clone, ToFormParams)]
 pub struct UpdateStatusOrderParams {
     #[form(skip)]
@@ -20,7 +13,6 @@ pub struct UpdateStatusOrderParams {
     pub status_ids: Vec<backlog_core::identifier::StatusId>,
 }
 
-#[cfg(feature = "writable")]
 impl UpdateStatusOrderParams {
     pub fn new(
         project_id_or_key: impl Into<ProjectIdOrKey>,
@@ -33,7 +25,6 @@ impl UpdateStatusOrderParams {
     }
 }
 
-#[cfg(feature = "writable")]
 impl IntoRequest for UpdateStatusOrderParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Patch

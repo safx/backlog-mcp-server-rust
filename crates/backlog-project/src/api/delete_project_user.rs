@@ -1,11 +1,7 @@
-#[cfg(feature = "writable")]
 use backlog_api_core::{HttpMethod, IntoRequest};
-#[cfg(feature = "writable")]
 use backlog_core::{ProjectIdOrKey, User};
-#[cfg(feature = "writable")]
 use serde::Serialize;
 
-#[cfg(feature = "writable")]
 #[derive(Debug, Clone, Serialize)]
 pub struct DeleteProjectUserParams {
     #[serde(skip)]
@@ -14,7 +10,6 @@ pub struct DeleteProjectUserParams {
     pub user_id: u32,
 }
 
-#[cfg(feature = "writable")]
 impl DeleteProjectUserParams {
     pub fn new(project_id_or_key: impl Into<ProjectIdOrKey>, user_id: u32) -> Self {
         Self {
@@ -24,7 +19,6 @@ impl DeleteProjectUserParams {
     }
 }
 
-#[cfg(feature = "writable")]
 impl IntoRequest for DeleteProjectUserParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Delete
@@ -39,5 +33,4 @@ impl IntoRequest for DeleteProjectUserParams {
     }
 }
 
-#[cfg(feature = "writable")]
 pub type DeleteProjectUserResponse = User;

@@ -1,14 +1,9 @@
-#[cfg(feature = "writable")]
 use backlog_api_core::{HttpMethod, IntoRequest};
-#[cfg(feature = "writable")]
 use backlog_core::ProjectIdOrKey;
-#[cfg(feature = "writable")]
 use serde::Serialize;
 
-#[cfg(feature = "writable")]
 pub type DeleteIssueTypeResponse = backlog_domain_models::IssueType;
 
-#[cfg(feature = "writable")]
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeleteIssueTypeParams {
@@ -19,7 +14,6 @@ pub struct DeleteIssueTypeParams {
     pub substitute_issue_type_id: backlog_core::identifier::IssueTypeId,
 }
 
-#[cfg(feature = "writable")]
 impl DeleteIssueTypeParams {
     pub fn new(
         project_id_or_key: impl Into<ProjectIdOrKey>,
@@ -34,7 +28,6 @@ impl DeleteIssueTypeParams {
     }
 }
 
-#[cfg(feature = "writable")]
 impl IntoRequest for DeleteIssueTypeParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Delete

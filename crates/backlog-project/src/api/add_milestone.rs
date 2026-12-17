@@ -1,14 +1,9 @@
-#[cfg(feature = "writable")]
 use backlog_api_core::{HttpMethod, IntoRequest};
-#[cfg(feature = "writable")]
 use backlog_core::{ApiDate, ProjectIdOrKey};
-#[cfg(feature = "writable")]
 use serde::Serialize;
 
-#[cfg(feature = "writable")]
 pub type AddMilestoneResponse = backlog_domain_models::Milestone;
 
-#[cfg(feature = "writable")]
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AddMilestoneParams {
@@ -23,7 +18,6 @@ pub struct AddMilestoneParams {
     pub release_due_date: Option<ApiDate>,
 }
 
-#[cfg(feature = "writable")]
 impl AddMilestoneParams {
     pub fn new(project_id_or_key: impl Into<ProjectIdOrKey>, name: impl Into<String>) -> Self {
         Self {
@@ -36,7 +30,6 @@ impl AddMilestoneParams {
     }
 }
 
-#[cfg(feature = "writable")]
 impl IntoRequest for AddMilestoneParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Post

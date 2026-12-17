@@ -1044,6 +1044,10 @@ mod writable_tests {
 
         Mock::given(method("PATCH"))
             .and(path("/api/v2/projects/TEST_PROJECT"))
+            .and(wiremock::matchers::body_string(concat!(
+                "name=Updated+Test+Project&chartEnabled=true",
+                "&useGit=true&textFormattingRule=markdown",
+            )))
             .respond_with(ResponseTemplate::new(200).set_body_json(&expected_project))
             .mount(&mock_server)
             .await;
@@ -1343,6 +1347,9 @@ mod writable_tests {
 
         Mock::given(method("POST"))
             .and(path("/api/v2/projects"))
+            .and(wiremock::matchers::body_string(
+                "name=Minimal+Project&key=MINIMAL",
+            ))
             .respond_with(ResponseTemplate::new(201).set_body_json(&expected_project))
             .mount(&mock_server)
             .await;

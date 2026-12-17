@@ -1,28 +1,21 @@
-#[cfg(feature = "writable")]
 use backlog_api_core::IntoRequest;
-#[cfg(feature = "writable")]
 use backlog_api_macros::ToFormParams;
-#[cfg(feature = "writable")]
 use backlog_core::{Date, ProjectIdOrKey, identifier::IssueTypeId};
-#[cfg(feature = "writable")]
 use backlog_domain_models::CustomFieldType;
-#[cfg(feature = "writable")]
 use backlog_issue::CustomFieldTypeId;
 
 /// Response type for adding a custom field
-#[cfg(feature = "writable")]
 pub type AddCustomFieldResponse = CustomFieldType;
 
 /// Parameters for adding a custom field to a project.
 ///
 /// Corresponds to `POST /api/v2/projects/:projectIdOrKey/customFields`.
-#[cfg(feature = "writable")]
 #[derive(Debug, Clone, ToFormParams)]
 pub struct AddCustomFieldParams {
     #[form(skip)]
     pub project_id_or_key: ProjectIdOrKey,
 
-    // Required parameters - Don't use macro for type_id, handle manually
+    /// The request prepends the numeric `typeId` to the pairs returned by [`Self::to_form`].
     #[form(skip)]
     pub type_id: CustomFieldTypeId,
     pub name: String,
@@ -61,13 +54,15 @@ pub struct AddCustomFieldParams {
     pub allow_add_item: Option<bool>,
 }
 
-#[cfg(feature = "writable")]
 impl AddCustomFieldParams {
-    /// Creates parameters for a text custom field.
-    pub fn text(project_id_or_key: impl Into<ProjectIdOrKey>, name: impl Into<String>) -> Self {
+    fn for_type(
+        project_id_or_key: impl Into<ProjectIdOrKey>,
+        name: impl Into<String>,
+        type_id: CustomFieldTypeId,
+    ) -> Self {
         Self {
             project_id_or_key: project_id_or_key.into(),
-            type_id: CustomFieldTypeId::Text,
+            type_id,
             name: name.into(),
             applicable_issue_types: None,
             description: None,
@@ -85,78 +80,26 @@ impl AddCustomFieldParams {
             allow_input: None,
             allow_add_item: None,
         }
+    }
+
+    /// Creates parameters for a text custom field.
+    pub fn text(project_id_or_key: impl Into<ProjectIdOrKey>, name: impl Into<String>) -> Self {
+        Self::for_type(project_id_or_key, name, CustomFieldTypeId::Text)
     }
 
     /// Creates parameters for a textarea custom field.
     pub fn textarea(project_id_or_key: impl Into<ProjectIdOrKey>, name: impl Into<String>) -> Self {
-        Self {
-            project_id_or_key: project_id_or_key.into(),
-            type_id: CustomFieldTypeId::TextArea,
-            name: name.into(),
-            applicable_issue_types: None,
-            description: None,
-            required: None,
-            min: None,
-            max: None,
-            initial_value: None,
-            unit: None,
-            min_date: None,
-            max_date: None,
-            initial_value_type: None,
-            initial_date: None,
-            initial_shift: None,
-            items: None,
-            allow_input: None,
-            allow_add_item: None,
-        }
+        Self::for_type(project_id_or_key, name, CustomFieldTypeId::TextArea)
     }
 
     /// Creates parameters for a numeric custom field.
     pub fn numeric(project_id_or_key: impl Into<ProjectIdOrKey>, name: impl Into<String>) -> Self {
-        Self {
-            project_id_or_key: project_id_or_key.into(),
-            type_id: CustomFieldTypeId::Numeric,
-            name: name.into(),
-            applicable_issue_types: None,
-            description: None,
-            required: None,
-            min: None,
-            max: None,
-            initial_value: None,
-            unit: None,
-            min_date: None,
-            max_date: None,
-            initial_value_type: None,
-            initial_date: None,
-            initial_shift: None,
-            items: None,
-            allow_input: None,
-            allow_add_item: None,
-        }
+        Self::for_type(project_id_or_key, name, CustomFieldTypeId::Numeric)
     }
 
     /// Creates parameters for a date custom field.
     pub fn date(project_id_or_key: impl Into<ProjectIdOrKey>, name: impl Into<String>) -> Self {
-        Self {
-            project_id_or_key: project_id_or_key.into(),
-            type_id: CustomFieldTypeId::Date,
-            name: name.into(),
-            applicable_issue_types: None,
-            description: None,
-            required: None,
-            min: None,
-            max: None,
-            initial_value: None,
-            unit: None,
-            min_date: None,
-            max_date: None,
-            initial_value_type: None,
-            initial_date: None,
-            initial_shift: None,
-            items: None,
-            allow_input: None,
-            allow_add_item: None,
-        }
+        Self::for_type(project_id_or_key, name, CustomFieldTypeId::Date)
     }
 
     /// Creates parameters for a single-select list custom field.
@@ -166,24 +109,8 @@ impl AddCustomFieldParams {
         items: Vec<String>,
     ) -> Self {
         Self {
-            project_id_or_key: project_id_or_key.into(),
-            type_id: CustomFieldTypeId::SingleList,
-            name: name.into(),
-            applicable_issue_types: None,
-            description: None,
-            required: None,
-            min: None,
-            max: None,
-            initial_value: None,
-            unit: None,
-            min_date: None,
-            max_date: None,
-            initial_value_type: None,
-            initial_date: None,
-            initial_shift: None,
             items: Some(items),
-            allow_input: None,
-            allow_add_item: None,
+            ..Self::for_type(project_id_or_key, name, CustomFieldTypeId::SingleList)
         }
     }
 
@@ -194,73 +121,19 @@ impl AddCustomFieldParams {
         items: Vec<String>,
     ) -> Self {
         Self {
-            project_id_or_key: project_id_or_key.into(),
-            type_id: CustomFieldTypeId::MultipleList,
-            name: name.into(),
-            applicable_issue_types: None,
-            description: None,
-            required: None,
-            min: None,
-            max: None,
-            initial_value: None,
-            unit: None,
-            min_date: None,
-            max_date: None,
-            initial_value_type: None,
-            initial_date: None,
-            initial_shift: None,
             items: Some(items),
-            allow_input: None,
-            allow_add_item: None,
+            ..Self::for_type(project_id_or_key, name, CustomFieldTypeId::MultipleList)
         }
     }
 
     /// Creates parameters for a checkbox custom field.
     pub fn checkbox(project_id_or_key: impl Into<ProjectIdOrKey>, name: impl Into<String>) -> Self {
-        Self {
-            project_id_or_key: project_id_or_key.into(),
-            type_id: CustomFieldTypeId::CheckBox,
-            name: name.into(),
-            applicable_issue_types: None,
-            description: None,
-            required: None,
-            min: None,
-            max: None,
-            initial_value: None,
-            unit: None,
-            min_date: None,
-            max_date: None,
-            initial_value_type: None,
-            initial_date: None,
-            initial_shift: None,
-            items: None,
-            allow_input: None,
-            allow_add_item: None,
-        }
+        Self::for_type(project_id_or_key, name, CustomFieldTypeId::CheckBox)
     }
 
     /// Creates parameters for a radio button custom field.
     pub fn radio(project_id_or_key: impl Into<ProjectIdOrKey>, name: impl Into<String>) -> Self {
-        Self {
-            project_id_or_key: project_id_or_key.into(),
-            type_id: CustomFieldTypeId::Radio,
-            name: name.into(),
-            applicable_issue_types: None,
-            description: None,
-            required: None,
-            min: None,
-            max: None,
-            initial_value: None,
-            unit: None,
-            min_date: None,
-            max_date: None,
-            initial_value_type: None,
-            initial_date: None,
-            initial_shift: None,
-            items: None,
-            allow_input: None,
-            allow_add_item: None,
-        }
+        Self::for_type(project_id_or_key, name, CustomFieldTypeId::Radio)
     }
 
     /// Sets the description of the custom field.
@@ -326,7 +199,6 @@ impl AddCustomFieldParams {
     }
 }
 
-#[cfg(feature = "writable")]
 impl IntoRequest for AddCustomFieldParams {
     fn path(&self) -> String {
         format!("/api/v2/projects/{}/customFields", self.project_id_or_key)
@@ -338,7 +210,7 @@ impl IntoRequest for AddCustomFieldParams {
 
     fn to_form(&self) -> impl serde::Serialize {
         let mut form_params = Vec::<(String, String)>::from(self);
-        // Manually add typeId as numeric value
+        // Display uses names such as "text", whereas the API expects the numeric code.
         form_params.insert(0, ("typeId".to_string(), (self.type_id as i8).to_string()));
         form_params
     }

@@ -1,16 +1,11 @@
-#[cfg(feature = "writable")]
+use super::project_form::ProjectForm;
 use backlog_api_core::{HttpMethod, IntoRequest};
-#[cfg(feature = "writable")]
 use backlog_core::{ProjectIdOrKey, TextFormattingRule};
-#[cfg(feature = "writable")]
 use backlog_domain_models::Project;
-#[cfg(feature = "writable")]
 use serde::Serialize;
 
-#[cfg(feature = "writable")]
 pub type UpdateProjectResponse = Project;
 
-#[cfg(feature = "writable")]
 #[derive(Debug, Clone)]
 pub struct UpdateProjectParams {
     project_id_or_key: ProjectIdOrKey,
@@ -31,7 +26,6 @@ pub struct UpdateProjectParams {
     pub use_dev_attributes: Option<bool>,
 }
 
-#[cfg(feature = "writable")]
 impl UpdateProjectParams {
     pub fn new(project_id_or_key: impl Into<ProjectIdOrKey>) -> Self {
         Self {
@@ -128,84 +122,37 @@ impl UpdateProjectParams {
         self.use_dev_attributes = Some(use_dev);
         self
     }
-}
 
-#[cfg(feature = "writable")]
-impl From<&UpdateProjectParams> for Vec<(String, String)> {
-    fn from(params: &UpdateProjectParams) -> Self {
-        let mut seq = Vec::new();
-
-        if let Some(name) = &params.name {
-            seq.push(("name".to_string(), name.clone()));
+    fn form(&self) -> ProjectForm<'_> {
+        ProjectForm {
+            name: self.name.as_deref(),
+            key: self.key.as_deref(),
+            chart_enabled: self.chart_enabled,
+            use_resolved_for_chart: self.use_resolved_for_chart,
+            subtasking_enabled: self.subtasking_enabled,
+            project_leader_can_edit_project_leader: self.project_leader_can_edit_project_leader,
+            use_wiki: self.use_wiki,
+            use_file_sharing: self.use_file_sharing,
+            use_wiki_tree_view: self.use_wiki_tree_view,
+            use_subversion: self.use_subversion,
+            use_git: self.use_git,
+            use_original_image_size_at_wiki: self.use_original_image_size_at_wiki,
+            text_formatting_rule: self
+                .text_formatting_rule
+                .as_ref()
+                .map(|rule| rule.to_string().into()),
+            archived: self.archived,
+            use_dev_attributes: self.use_dev_attributes,
         }
-
-        if let Some(key) = &params.key {
-            seq.push(("key".to_string(), key.clone()));
-        }
-
-        if let Some(enabled) = params.chart_enabled {
-            seq.push(("chartEnabled".to_string(), enabled.to_string()));
-        }
-
-        if let Some(use_resolved) = params.use_resolved_for_chart {
-            seq.push(("useResolvedForChart".to_string(), use_resolved.to_string()));
-        }
-
-        if let Some(enabled) = params.subtasking_enabled {
-            seq.push(("subtaskingEnabled".to_string(), enabled.to_string()));
-        }
-
-        if let Some(can_edit) = params.project_leader_can_edit_project_leader {
-            seq.push((
-                "projectLeaderCanEditProjectLeader".to_string(),
-                can_edit.to_string(),
-            ));
-        }
-
-        if let Some(use_wiki) = params.use_wiki {
-            seq.push(("useWiki".to_string(), use_wiki.to_string()));
-        }
-
-        if let Some(use_file_sharing) = params.use_file_sharing {
-            seq.push(("useFileSharing".to_string(), use_file_sharing.to_string()));
-        }
-
-        if let Some(use_tree_view) = params.use_wiki_tree_view {
-            seq.push(("useWikiTreeView".to_string(), use_tree_view.to_string()));
-        }
-
-        if let Some(use_svn) = params.use_subversion {
-            seq.push(("useSubversion".to_string(), use_svn.to_string()));
-        }
-
-        if let Some(use_git) = params.use_git {
-            seq.push(("useGit".to_string(), use_git.to_string()));
-        }
-
-        if let Some(use_original) = params.use_original_image_size_at_wiki {
-            seq.push((
-                "useOriginalImageSizeAtWiki".to_string(),
-                use_original.to_string(),
-            ));
-        }
-
-        if let Some(rule) = &params.text_formatting_rule {
-            seq.push(("textFormattingRule".to_string(), rule.to_string()));
-        }
-
-        if let Some(archived) = params.archived {
-            seq.push(("archived".to_string(), archived.to_string()));
-        }
-
-        if let Some(use_dev) = params.use_dev_attributes {
-            seq.push(("useDevAttributes".to_string(), use_dev.to_string()));
-        }
-
-        seq
     }
 }
 
-#[cfg(feature = "writable")]
+impl From<&UpdateProjectParams> for Vec<(String, String)> {
+    fn from(params: &UpdateProjectParams) -> Self {
+        params.form().into_owned_pairs()
+    }
+}
+
 impl IntoRequest for UpdateProjectParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Patch
@@ -216,7 +163,6 @@ impl IntoRequest for UpdateProjectParams {
     }
 
     fn to_form(&self) -> impl Serialize {
-        let params_vec: Vec<(String, String)> = self.into();
-        params_vec
+        self.form().into_pairs()
     }
 }
