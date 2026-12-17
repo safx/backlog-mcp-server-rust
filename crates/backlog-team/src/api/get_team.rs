@@ -1,5 +1,6 @@
+use super::TEAMS_PATH;
 use crate::models::TeamResponse;
-use backlog_api_core::{HttpMethod, IntoRequest};
+use backlog_api_core::IntoRequest;
 use backlog_core::id::TeamId;
 use serde::{Deserialize, Serialize};
 
@@ -16,11 +17,7 @@ pub struct GetTeamParams {
 }
 
 impl IntoRequest for GetTeamParams {
-    fn method(&self) -> HttpMethod {
-        HttpMethod::Get
-    }
-
     fn path(&self) -> String {
-        format!("/api/v2/teams/{}", self.team_id)
+        format!("{TEAMS_PATH}/{}", self.team_id)
     }
 }

@@ -2,10 +2,10 @@ use backlog_client::Client;
 use backlog_team::api::TeamApi;
 use wiremock::MockServer;
 
-pub async fn setup_team_api(mock_server: &MockServer) -> TeamApi {
-    let base_url = mock_server.uri();
-    let client = Client::new(&base_url)
-        .expect("Failed to create client")
+pub async fn setup_team_api() -> (MockServer, TeamApi) {
+    let server = MockServer::start().await;
+    let client = Client::new(&server.uri())
+        .expect("valid mock server URL")
         .with_api_key("test-api-key");
-    TeamApi::new(client)
+    (server, TeamApi::new(client))
 }

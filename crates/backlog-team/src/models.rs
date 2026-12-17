@@ -17,7 +17,7 @@ pub struct TeamMember {
     pub lang: Option<Language>,
     pub mail_address: String,
     pub last_login_time: Option<DateTime<Utc>>,
-    /// Extra fields that are present in team member response but not in the standard User struct
+    /// Additional member fields such as `nulabAccount` and `keyword` remain at the top level.
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,
 }

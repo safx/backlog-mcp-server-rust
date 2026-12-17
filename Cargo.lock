@@ -385,7 +385,6 @@ dependencies = [
 name = "backlog-team"
 version = "0.2.0"
 dependencies = [
- "backlog-api-client",
  "backlog-api-core",
  "backlog-client",
  "backlog-core",

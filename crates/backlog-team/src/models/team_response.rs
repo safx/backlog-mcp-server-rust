@@ -3,7 +3,7 @@ use backlog_core::{id::TeamId, User};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-/// Response structure for team API that includes TeamMember instead of User
+/// A team with its members and optional creator and updater.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TeamResponse {

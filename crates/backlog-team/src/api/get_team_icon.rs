@@ -1,5 +1,6 @@
+use super::TEAMS_PATH;
 use backlog_api_core::IntoDownloadRequest;
-use backlog_core::{id::TeamId, identifier::Identifier};
+use backlog_core::id::TeamId;
 
 /// Parameters for getting a team icon.
 ///
@@ -15,6 +16,6 @@ pub struct GetTeamIconParams {
 
 impl IntoDownloadRequest for GetTeamIconParams {
     fn path(&self) -> String {
-        format!("/api/v2/teams/{}/icon", self.team_id.value())
+        format!("{TEAMS_PATH}/{}/icon", self.team_id)
     }
 }

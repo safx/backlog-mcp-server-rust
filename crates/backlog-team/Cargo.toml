@@ -20,7 +20,6 @@ chrono = { workspace = true }
 tokio = { workspace = true }
 wiremock = { workspace = true }
 pretty_assertions = { workspace = true }
-backlog-api-client = { path = "../backlog-api-client", features = ["team"] }
 
 [features]
 default = ["client"]

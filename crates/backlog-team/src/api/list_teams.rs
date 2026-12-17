@@ -1,11 +1,12 @@
+use super::TEAMS_PATH;
 use crate::models::TeamResponse;
-use backlog_api_core::{HttpMethod, IntoRequest};
+use backlog_api_core::IntoRequest;
 use serde::{Deserialize, Serialize};
 
 /// Response type for listing teams.
 pub type ListTeamsResponse = Vec<ListTeamResponse>;
 
-/// Individual team in the list response, which includes displayOrder
+/// A team and its optional `displayOrder` in the list response.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ListTeamResponse {
@@ -41,12 +42,8 @@ pub enum ListTeamsOrder {
 }
 
 impl IntoRequest for ListTeamsParams {
-    fn method(&self) -> HttpMethod {
-        HttpMethod::Get
-    }
-
     fn path(&self) -> String {
-        "/api/v2/teams".to_string()
+        TEAMS_PATH.to_owned()
     }
 
     fn to_query(&self) -> impl Serialize {
