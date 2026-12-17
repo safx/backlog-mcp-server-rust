@@ -1,3 +1,5 @@
+use backlog_core::{ProjectIdOrKey, identifier::DocumentId};
+
 // Main API struct
 #[cfg(feature = "client")]
 mod document_api;
@@ -21,6 +23,8 @@ mod add_document_attachment;
 mod add_document_tag;
 #[cfg(feature = "writable")]
 mod delete_document;
+#[cfg(feature = "writable")]
+mod document_form;
 #[cfg(feature = "writable")]
 mod remove_document_tag;
 #[cfg(feature = "writable")]
@@ -55,6 +59,17 @@ pub use remove_document_tag::{RemoveDocumentTagParams, RemoveDocumentTagResponse
 pub use update_document::{UpdateDocumentParams, UpdateDocumentResponse};
 #[cfg(feature = "writable")]
 pub use update_document_content::{UpdateDocumentContentParams, UpdateDocumentContentResponse};
+
+const DOCUMENTS_PATH: &str = "/api/v2/documents";
+
+fn document_path(id: &DocumentId, suffix: &str) -> String {
+    format!("{DOCUMENTS_PATH}/{id}{suffix}")
+}
+
+// Display resolves ambiguous numeric project keys to a single ID for both endpoints.
+fn project_query(project: &ProjectIdOrKey) -> Vec<(&'static str, String)> {
+    vec![("projectIdOrKey", project.to_string())]
+}
 
 #[cfg(feature = "writable")]
 fn validate_tag_names(names: &[String]) -> backlog_core::Result<()> {

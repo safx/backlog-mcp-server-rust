@@ -14,11 +14,9 @@ serde_json = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
 derive_builder = { workspace = true }
 schemars = { workspace = true, optional = true }
-url = { workspace = true }
 
 [dev-dependencies]
-reqwest = { workspace = true, features = ["json"] }
-backlog-client = { path = "../backlog-client", features = ["test-utils"] }
+url = { workspace = true }
 wiremock = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

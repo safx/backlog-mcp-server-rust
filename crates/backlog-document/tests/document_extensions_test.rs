@@ -22,7 +22,6 @@ async fn count_accepts_keys_and_numeric_strings_including_zero_results() {
         let params =
             GetDocumentCountParams::new(project.parse::<backlog_core::ProjectIdOrKey>().unwrap());
         let result = setup_document_api(&server)
-            .await
             .get_document_count(params)
             .await
             .unwrap();
@@ -42,7 +41,6 @@ async fn count_propagates_api_errors() {
         .mount(&server)
         .await;
     let result = setup_document_api(&server)
-        .await
         .get_document_count(GetDocumentCountParams::new(
             "TEST".parse::<backlog_core::ProjectIdOrKey>().unwrap(),
         ))
@@ -69,7 +67,6 @@ async fn list_supplies_offset_and_accepts_count_boundaries() {
         params.count = count;
         assert!(
             setup_document_api(&server)
-                .await
                 .list_documents(params)
                 .await
                 .unwrap()
@@ -91,7 +88,7 @@ async fn list_supplies_offset_and_accepts_count_boundaries() {
 #[tokio::test]
 async fn invalid_list_filters_do_not_send_requests() {
     let server = MockServer::start().await;
-    let api = setup_document_api(&server).await;
+    let api = setup_document_api(&server);
     for count in [0, 101] {
         let params = ListDocumentsParamsBuilder::default()
             .count(count)
@@ -168,7 +165,7 @@ mod tags {
                 .mount(&server)
                 .await;
         }
-        let api = setup_document_api(&server).await;
+        let api = setup_document_api(&server);
         let result = api
             .add_document_tag(AddDocumentTagParams::new(
                 ID.parse().unwrap(),
@@ -206,7 +203,7 @@ mod tags {
     #[tokio::test]
     async fn invalid_tags_do_not_send_requests() {
         let server = MockServer::start().await;
-        let api = setup_document_api(&server).await;
+        let api = setup_document_api(&server);
         for names in [
             vec![],
             vec![String::new()],
@@ -242,7 +239,7 @@ mod tags {
                 .expect(2)
                 .mount(&server)
                 .await;
-            let api = setup_document_api(&server).await;
+            let api = setup_document_api(&server);
             assert!(
                 api.add_document_tag(AddDocumentTagParams::new(
                     ID.parse().unwrap(),
@@ -266,7 +263,6 @@ mod tags {
             .mount(&server)
             .await;
         let result = setup_document_api(&server)
-            .await
             .remove_document_tag(RemoveDocumentTagParams::new(
                 ID.parse().unwrap(),
                 vec!["tag".into()],

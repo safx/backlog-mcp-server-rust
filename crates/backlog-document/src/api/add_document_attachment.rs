@@ -28,7 +28,7 @@ impl AddDocumentAttachmentParams {
 
 impl IntoUploadRequest for AddDocumentAttachmentParams {
     fn path(&self) -> String {
-        format!("/api/v2/documents/{}/attachments", self.document_id)
+        super::document_path(&self.document_id, "/attachments")
     }
 
     fn file_path(&self) -> &PathBuf {

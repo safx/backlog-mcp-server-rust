@@ -1,7 +1,7 @@
 use super::{
     DownloadAttachmentParams, GetDocumentCommentsParams, GetDocumentCommentsResponse,
-    GetDocumentCountParams, GetDocumentCountResponse, GetDocumentParams, GetDocumentTreeParams,
-    GetDocumentTreeResponse, ListDocumentsParams, ListDocumentsResponse,
+    GetDocumentCountParams, GetDocumentCountResponse, GetDocumentParams, GetDocumentResponse,
+    GetDocumentTreeParams, GetDocumentTreeResponse, ListDocumentsParams, ListDocumentsResponse,
 };
 
 #[cfg(feature = "writable")]
@@ -12,7 +12,6 @@ use super::{
     UpdateDocumentContentParams, UpdateDocumentContentResponse, UpdateDocumentParams,
     UpdateDocumentResponse,
 };
-use crate::models::DocumentDetail;
 use backlog_api_core::Result;
 use backlog_client::{Client, DownloadedFile};
 
@@ -41,24 +40,6 @@ impl DocumentApi {
         self.0.execute(params).await
     }
 
-    /// Corresponds to `POST /api/v2/documents/:documentId/tags`.
-    #[cfg(feature = "writable")]
-    pub async fn add_document_tag(
-        &self,
-        params: AddDocumentTagParams,
-    ) -> Result<AddDocumentTagResponse> {
-        self.0.execute(params).await
-    }
-
-    /// Corresponds to `DELETE /api/v2/documents/:documentId/tags` (204 No Content).
-    #[cfg(feature = "writable")]
-    pub async fn remove_document_tag(
-        &self,
-        params: RemoveDocumentTagParams,
-    ) -> Result<RemoveDocumentTagResponse> {
-        self.0.execute_no_content(params).await
-    }
-
     /// Get document tree
     ///
     /// Corresponds to `GET /api/v2/documents/tree`.
@@ -72,7 +53,7 @@ impl DocumentApi {
     /// Get document
     ///
     /// Corresponds to `GET /api/v2/documents/:documentId`.
-    pub async fn get_document(&self, params: GetDocumentParams) -> Result<DocumentDetail> {
+    pub async fn get_document(&self, params: GetDocumentParams) -> Result<GetDocumentResponse> {
         self.0.execute(params).await
     }
 
@@ -95,11 +76,13 @@ impl DocumentApi {
     ) -> Result<DownloadedFile> {
         self.0.download_file(params).await
     }
+}
 
+#[cfg(feature = "writable")]
+impl DocumentApi {
     /// Add document
     ///
     /// Corresponds to `POST /api/v2/documents`.
-    #[cfg(feature = "writable")]
     pub async fn add_document(&self, params: AddDocumentParams) -> Result<AddDocumentResponse> {
         self.0.execute(params).await
     }
@@ -107,9 +90,8 @@ impl DocumentApi {
     /// Upload a file as an attachment of an existing document
     ///
     /// Corresponds to `POST /api/v2/documents/:documentId/attachments`.
-    /// Not listed on the public developer site; the upload alone does not place
-    /// the file in the body, so reference it with `update_document_content`.
-    #[cfg(feature = "writable")]
+    /// This endpoint is undocumented. To include the upload in the document body,
+    /// reference it with [`Self::update_document_content`].
     pub async fn add_document_attachment(
         &self,
         params: AddDocumentAttachmentParams,
@@ -120,7 +102,6 @@ impl DocumentApi {
     /// Delete document
     ///
     /// Corresponds to `DELETE /api/v2/documents/:documentId`.
-    #[cfg(feature = "writable")]
     pub async fn delete_document(
         &self,
         params: DeleteDocumentParams,
@@ -131,7 +112,6 @@ impl DocumentApi {
     /// Update document title or emoji
     ///
     /// Corresponds to `PATCH /api/v2/documents/:documentId`.
-    #[cfg(feature = "writable")]
     pub async fn update_document(
         &self,
         params: UpdateDocumentParams,
@@ -142,11 +122,26 @@ impl DocumentApi {
     /// Replace document content with Markdown
     ///
     /// Corresponds to `PATCH /api/v2/documents/:documentId/content`.
-    #[cfg(feature = "writable")]
     pub async fn update_document_content(
         &self,
         params: UpdateDocumentContentParams,
     ) -> Result<UpdateDocumentContentResponse> {
         self.0.execute(params).await
+    }
+
+    /// Corresponds to `POST /api/v2/documents/:documentId/tags`.
+    pub async fn add_document_tag(
+        &self,
+        params: AddDocumentTagParams,
+    ) -> Result<AddDocumentTagResponse> {
+        self.0.execute(params).await
+    }
+
+    /// Corresponds to `DELETE /api/v2/documents/:documentId/tags` (204 No Content).
+    pub async fn remove_document_tag(
+        &self,
+        params: RemoveDocumentTagParams,
+    ) -> Result<RemoveDocumentTagResponse> {
+        self.0.execute_no_content(params).await
     }
 }

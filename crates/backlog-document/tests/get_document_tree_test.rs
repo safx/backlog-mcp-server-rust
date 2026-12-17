@@ -11,7 +11,7 @@ use wiremock::{Mock, ResponseTemplate};
 #[tokio::test]
 async fn test_get_document_tree_success() {
     let server = wiremock::MockServer::start().await;
-    let doc_api = setup_document_api(&server).await;
+    let doc_api = setup_document_api(&server);
 
     let response_body = r#"{
         "projectId": 1,
@@ -126,7 +126,7 @@ async fn test_get_document_tree_success() {
 #[tokio::test]
 async fn test_get_document_tree_with_project_id() {
     let server = wiremock::MockServer::start().await;
-    let doc_api = setup_document_api(&server).await;
+    let doc_api = setup_document_api(&server);
 
     let response_body = r#"{
         "projectId": 123,
@@ -166,7 +166,7 @@ async fn test_get_document_tree_with_project_id() {
 #[tokio::test]
 async fn test_get_document_tree_empty_response() {
     let server = wiremock::MockServer::start().await;
-    let doc_api = setup_document_api(&server).await;
+    let doc_api = setup_document_api(&server);
 
     let response_body = r#"{
         "projectId": 1,
@@ -207,7 +207,7 @@ async fn test_get_document_tree_empty_response() {
 #[tokio::test]
 async fn test_get_document_tree_not_found() {
     let server = wiremock::MockServer::start().await;
-    let doc_api = setup_document_api(&server).await;
+    let doc_api = setup_document_api(&server);
 
     Mock::given(method("GET"))
         .and(path("/api/v2/documents/tree"))
@@ -228,13 +228,17 @@ async fn test_get_document_tree_not_found() {
 
     let result = doc_api.get_document_tree(params).await;
 
-    assert!(result.is_err());
+    assert!(matches!(
+        result,
+        Err(backlog_api_core::Error::HttpStatus { status: 404, errors, .. })
+            if errors.len() == 1 && errors[0].code == 6
+    ));
 }
 
 #[tokio::test]
 async fn test_get_document_tree_unauthorized() {
     let server = wiremock::MockServer::start().await;
-    let doc_api = setup_document_api(&server).await;
+    let doc_api = setup_document_api(&server);
 
     Mock::given(method("GET"))
         .and(path("/api/v2/documents/tree"))
@@ -255,18 +259,23 @@ async fn test_get_document_tree_unauthorized() {
 
     let result = doc_api.get_document_tree(params).await;
 
-    assert!(result.is_err());
+    assert!(matches!(
+        result,
+        Err(backlog_api_core::Error::HttpStatus { status: 403, errors, .. })
+            if errors.len() == 1 && errors[0].code == 11
+    ));
 }
 
 #[tokio::test]
 async fn test_get_document_tree_server_error() {
     let server = wiremock::MockServer::start().await;
-    let doc_api = setup_document_api(&server).await;
+    let doc_api = setup_document_api(&server);
 
     Mock::given(method("GET"))
         .and(path("/api/v2/documents/tree"))
         .and(query_param("projectIdOrKey", "ERROR_PROJECT"))
         .respond_with(ResponseTemplate::new(500))
+        .expect(1)
         .mount(&server)
         .await;
 
@@ -278,5 +287,8 @@ async fn test_get_document_tree_server_error() {
 
     let result = doc_api.get_document_tree(params).await;
 
-    assert!(result.is_err());
+    assert!(matches!(
+        result,
+        Err(backlog_api_core::Error::UnparseableErrorResponse { status: 500, .. })
+    ));
 }

@@ -41,7 +41,7 @@ fn comment_json(id: &str, replies: &str) -> String {
 #[tokio::test]
 async fn test_get_document_comments_success() {
     let server = MockServer::start().await;
-    let api = setup_document_api(&server).await;
+    let api = setup_document_api(&server);
 
     // Shape taken from the official API example: replies carry `commentId` and
     // lack `statusId`, `commentType`, and `replies`.
@@ -105,7 +105,7 @@ async fn test_get_document_comments_success() {
 #[tokio::test]
 async fn test_get_document_comments_empty() {
     let server = MockServer::start().await;
-    let api = setup_document_api(&server).await;
+    let api = setup_document_api(&server);
 
     Mock::given(method("GET"))
         .and(path(format!("/api/v2/documents/{DOC_ID}/comments")))
@@ -126,7 +126,7 @@ async fn test_get_document_comments_empty() {
 async fn test_get_document_comments_error_statuses() {
     for status in [400u16, 401, 403, 404, 500] {
         let server = MockServer::start().await;
-        let api = setup_document_api(&server).await;
+        let api = setup_document_api(&server);
 
         Mock::given(method("GET"))
             .and(path(format!("/api/v2/documents/{DOC_ID}/comments")))

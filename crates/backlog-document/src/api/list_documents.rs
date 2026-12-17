@@ -24,7 +24,7 @@ pub struct ListDocumentsParams {
     #[builder(default, setter(into))]
     pub sort: Option<DocumentSortKey>,
     #[builder(default, setter(into))]
-    pub order: Option<DocumentOrder>, // Sort order
+    pub order: Option<DocumentOrder>,
     #[builder(default = "Some(0)")]
     pub offset: Option<u32>,
     #[builder(default)]
@@ -32,6 +32,11 @@ pub struct ListDocumentsParams {
 }
 
 impl ListDocumentsParams {
+    /// Checks the project filter and page size before sending the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for an empty project list or a count outside 1 through 100.
     pub fn validate(&self) -> backlog_core::Result<()> {
         if self.project_ids.as_ref().is_some_and(Vec::is_empty) {
             return Err(backlog_core::Error::InvalidParameter(
@@ -92,11 +97,11 @@ impl From<ListDocumentsParams> for Vec<(String, String)> {
 
 impl IntoRequest for ListDocumentsParams {
     fn path(&self) -> String {
-        "/api/v2/documents".to_string()
+        super::DOCUMENTS_PATH.to_owned()
     }
 
     fn to_query(&self) -> impl Serialize {
-        let mut query = <Vec<(String, String)>>::from(self);
+        let mut query = self.to_form();
         // Backlog requires `offset` on this endpoint, even for the first page.
         if self.offset.is_none() {
             query.push(("offset".to_string(), "0".to_string()));

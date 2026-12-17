@@ -11,7 +11,7 @@ use wiremock::{Mock, ResponseTemplate};
 #[tokio::test]
 async fn test_get_document_success() {
     let server = wiremock::MockServer::start().await;
-    let doc_api = setup_document_api(&server).await;
+    let doc_api = setup_document_api(&server);
 
     let document_id_str = "00112233445566778899aabbccddeeff";
     let response_body = r#"{
@@ -117,7 +117,7 @@ async fn test_get_document_success() {
 #[tokio::test]
 async fn test_get_document_minimal_response() {
     let server = wiremock::MockServer::start().await;
-    let doc_api = setup_document_api(&server).await;
+    let doc_api = setup_document_api(&server);
 
     let document_id_str = "aabbccddeeff00112233445566778899";
     let response_body = r#"{
@@ -190,7 +190,7 @@ async fn test_get_document_minimal_response() {
 #[tokio::test]
 async fn test_get_document_not_found() {
     let server = wiremock::MockServer::start().await;
-    let doc_api = setup_document_api(&server).await;
+    let doc_api = setup_document_api(&server);
 
     let document_id_str = "fffffffffffffffffffffffffffffff0";
 
@@ -211,13 +211,17 @@ async fn test_get_document_not_found() {
 
     let result = doc_api.get_document(params).await;
 
-    assert!(result.is_err());
+    assert!(matches!(
+        result,
+        Err(backlog_api_core::Error::HttpStatus { status: 404, errors, .. })
+            if errors.len() == 1 && errors[0].code == 6
+    ));
 }
 
 #[tokio::test]
 async fn test_get_document_unauthorized() {
     let server = wiremock::MockServer::start().await;
-    let doc_api = setup_document_api(&server).await;
+    let doc_api = setup_document_api(&server);
 
     let document_id_str = "11223344556677889900aabbccddeeff";
 
@@ -236,19 +240,24 @@ async fn test_get_document_unauthorized() {
 
     let result = doc_api.get_document(params).await;
 
-    assert!(result.is_err());
+    assert!(matches!(
+        result,
+        Err(backlog_api_core::Error::HttpStatus { status: 403, errors, .. })
+            if errors.len() == 1 && errors[0].code == 11
+    ));
 }
 
 #[tokio::test]
 async fn test_get_document_server_error() {
     let server = wiremock::MockServer::start().await;
-    let doc_api = setup_document_api(&server).await;
+    let doc_api = setup_document_api(&server);
 
     let document_id_str = "99887766554433221100ffeeddccbbaa";
 
     Mock::given(method("GET"))
         .and(path(format!("/api/v2/documents/{}", document_id_str)))
         .respond_with(ResponseTemplate::new(500))
+        .expect(1)
         .mount(&server)
         .await;
 
@@ -257,5 +266,8 @@ async fn test_get_document_server_error() {
 
     let result = doc_api.get_document(params).await;
 
-    assert!(result.is_err());
+    assert!(matches!(
+        result,
+        Err(backlog_api_core::Error::UnparseableErrorResponse { status: 500, .. })
+    ));
 }

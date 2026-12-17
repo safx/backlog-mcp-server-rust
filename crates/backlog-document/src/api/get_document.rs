@@ -1,5 +1,6 @@
 use crate::models::DocumentDetail;
 use backlog_api_core::IntoRequest;
+use backlog_core::identifier::DocumentId;
 
 /// Response type for getting a specific document
 pub type GetDocumentResponse = DocumentDetail;
@@ -9,11 +10,11 @@ pub type GetDocumentResponse = DocumentDetail;
 /// Corresponds to `GET /api/v2/documents/:documentId`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GetDocumentParams {
-    pub document_id: backlog_core::identifier::DocumentId,
+    pub document_id: DocumentId,
 }
 
 impl GetDocumentParams {
-    pub fn new(document_id: impl Into<backlog_core::identifier::DocumentId>) -> Self {
+    pub fn new(document_id: impl Into<DocumentId>) -> Self {
         Self {
             document_id: document_id.into(),
         }
@@ -22,6 +23,6 @@ impl GetDocumentParams {
 
 impl IntoRequest for GetDocumentParams {
     fn path(&self) -> String {
-        format!("/api/v2/documents/{}", self.document_id)
+        super::document_path(&self.document_id, "")
     }
 }

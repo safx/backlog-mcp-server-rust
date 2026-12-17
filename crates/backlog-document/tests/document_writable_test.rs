@@ -1,8 +1,7 @@
-#![cfg(feature = "client")]
+#![cfg(all(feature = "client", feature = "writable"))]
 
 mod common;
 
-#[cfg(feature = "writable")]
 mod writable_tests {
     use super::common::setup_document_api;
     use backlog_core::identifier::{DocumentId, Identifier, ProjectId};
@@ -40,7 +39,7 @@ mod writable_tests {
     #[tokio::test]
     async fn test_add_document_with_project_id_only() {
         let mock_server = MockServer::start().await;
-        let doc_api = setup_document_api(&mock_server).await;
+        let doc_api = setup_document_api(&mock_server);
 
         let response_body = create_mock_document_response_json(
             "00112233445566778899aabbccddeeff",
@@ -66,7 +65,7 @@ mod writable_tests {
     #[tokio::test]
     async fn test_add_document_with_all_params() {
         let mock_server = MockServer::start().await;
-        let doc_api = setup_document_api(&mock_server).await;
+        let doc_api = setup_document_api(&mock_server);
 
         let response_body = create_mock_document_response_json(
             "00112233445566778899aabbccddeeff",
@@ -100,7 +99,7 @@ mod writable_tests {
     #[tokio::test]
     async fn test_add_document_with_parent_id() {
         let mock_server = MockServer::start().await;
-        let doc_api = setup_document_api(&mock_server).await;
+        let doc_api = setup_document_api(&mock_server);
 
         let parent_id_str = "aabbccddeeff00112233445566778899";
         let response_body = create_mock_document_response_json(
@@ -131,7 +130,7 @@ mod writable_tests {
     #[tokio::test]
     async fn test_add_document_with_title_only() {
         let mock_server = MockServer::start().await;
-        let doc_api = setup_document_api(&mock_server).await;
+        let doc_api = setup_document_api(&mock_server);
 
         let response_body =
             create_mock_document_response_json("00112233445566778899aabbccddeeff", 1, "Title Only");
@@ -155,7 +154,7 @@ mod writable_tests {
     #[tokio::test]
     async fn test_delete_document_success() {
         let mock_server = MockServer::start().await;
-        let doc_api = setup_document_api(&mock_server).await;
+        let doc_api = setup_document_api(&mock_server);
 
         let document_id_str = "00112233445566778899aabbccddeeff";
         let response_body =
@@ -178,7 +177,7 @@ mod writable_tests {
     #[tokio::test]
     async fn test_delete_document_not_found() {
         let mock_server = MockServer::start().await;
-        let doc_api = setup_document_api(&mock_server).await;
+        let doc_api = setup_document_api(&mock_server);
 
         let document_id_str = "nonexistent00000000000000000000";
 
@@ -202,7 +201,7 @@ mod writable_tests {
     #[tokio::test]
     async fn test_update_document_title_and_emoji() {
         let mock_server = MockServer::start().await;
-        let doc_api = setup_document_api(&mock_server).await;
+        let doc_api = setup_document_api(&mock_server);
 
         let document_id_str = "00112233445566778899aabbccddeeff";
         let response_body = create_mock_document_response_json(document_id_str, 1, "Updated Title");
@@ -227,7 +226,7 @@ mod writable_tests {
     #[tokio::test]
     async fn test_update_document_empty_emoji_sends_key() {
         let mock_server = MockServer::start().await;
-        let doc_api = setup_document_api(&mock_server).await;
+        let doc_api = setup_document_api(&mock_server);
 
         let document_id_str = "00112233445566778899aabbccddeeff";
         let mut response_body = create_mock_document_response_json(document_id_str, 1, "No Emoji");
@@ -251,7 +250,7 @@ mod writable_tests {
     #[tokio::test]
     async fn test_update_document_without_fields_returns_error() {
         let mock_server = MockServer::start().await;
-        let doc_api = setup_document_api(&mock_server).await;
+        let doc_api = setup_document_api(&mock_server);
 
         let document_id_str = "00112233445566778899aabbccddeeff";
 
@@ -277,7 +276,7 @@ mod writable_tests {
     #[tokio::test]
     async fn test_update_document_accepts_null_user_ids() {
         let mock_server = MockServer::start().await;
-        let doc_api = setup_document_api(&mock_server).await;
+        let doc_api = setup_document_api(&mock_server);
 
         let document_id_str = "00112233445566778899aabbccddeeff";
         let mut response_body = create_mock_document_response_json(document_id_str, 1, "Title");
@@ -302,7 +301,7 @@ mod writable_tests {
     #[tokio::test]
     async fn test_update_document_content_success() {
         let mock_server = MockServer::start().await;
-        let doc_api = setup_document_api(&mock_server).await;
+        let doc_api = setup_document_api(&mock_server);
 
         let document_id_str = "00112233445566778899aabbccddeeff";
         let markdown = "# Heading\n\nUpdated document content.";
@@ -342,7 +341,7 @@ mod writable_tests {
     #[tokio::test]
     async fn test_update_document_content_no_change() {
         let mock_server = MockServer::start().await;
-        let doc_api = setup_document_api(&mock_server).await;
+        let doc_api = setup_document_api(&mock_server);
 
         let document_id_str = "00112233445566778899aabbccddeeff";
         let mut response_body = create_mock_document_response_json(document_id_str, 1, "Doc");
@@ -371,7 +370,7 @@ mod writable_tests {
     #[tokio::test]
     async fn test_update_document_content_conflict() {
         let mock_server = MockServer::start().await;
-        let doc_api = setup_document_api(&mock_server).await;
+        let doc_api = setup_document_api(&mock_server);
 
         let document_id_str = "00112233445566778899aabbccddeeff";
 
@@ -429,7 +428,7 @@ mod writable_tests {
         #[tokio::test]
         async fn uploads_the_file_as_multipart_field_file_and_returns_the_record() {
             let server = MockServer::start().await;
-            let doc_api = setup_document_api(&server).await;
+            let doc_api = setup_document_api(&server);
             let temp_dir = tempfile::tempdir().expect("temp dir");
             let file_path = temp_dir.path().join("diagram.png");
             let file_content = b"\x89PNG\r\n\x1a\n\x00\xff";
@@ -493,7 +492,7 @@ mod writable_tests {
         #[tokio::test]
         async fn missing_local_file_fails_before_any_request() {
             let server = MockServer::start().await;
-            let doc_api = setup_document_api(&server).await;
+            let doc_api = setup_document_api(&server);
             let temp_dir = tempfile::tempdir().expect("temp dir");
 
             let err = doc_api
@@ -514,7 +513,7 @@ mod writable_tests {
         #[tokio::test]
         async fn unknown_document_surfaces_http_404() {
             let server = MockServer::start().await;
-            let doc_api = setup_document_api(&server).await;
+            let doc_api = setup_document_api(&server);
             let file = tempfile::NamedTempFile::new().expect("temp file");
             std::fs::write(file.path(), b"x").expect("write temp file");
 

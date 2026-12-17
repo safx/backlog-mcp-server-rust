@@ -11,7 +11,7 @@ use wiremock::{Mock, ResponseTemplate};
 #[tokio::test]
 async fn test_list_documents_with_multiple_project_ids() {
     let server = wiremock::MockServer::start().await;
-    let doc_api = setup_document_api(&server).await;
+    let doc_api = setup_document_api(&server);
 
     let response_body = r#"[
         {
@@ -84,7 +84,7 @@ async fn test_list_documents_with_multiple_project_ids() {
 #[tokio::test]
 async fn test_list_documents_minimal_params() {
     let server = wiremock::MockServer::start().await;
-    let doc_api = setup_document_api(&server).await;
+    let doc_api = setup_document_api(&server);
 
     let response_body = r#"[]"#;
 
@@ -112,7 +112,7 @@ async fn test_list_documents_minimal_params() {
 #[tokio::test]
 async fn test_list_documents_with_keyword() {
     let server = wiremock::MockServer::start().await;
-    let doc_api = setup_document_api(&server).await;
+    let doc_api = setup_document_api(&server);
 
     let response_body = r#"[]"#;
 
@@ -144,11 +144,12 @@ async fn test_list_documents_with_keyword() {
 #[tokio::test]
 async fn test_list_documents_error() {
     let server = wiremock::MockServer::start().await;
-    let doc_api = setup_document_api(&server).await;
+    let doc_api = setup_document_api(&server);
 
     Mock::given(method("GET"))
         .and(path("/api/v2/documents"))
         .respond_with(ResponseTemplate::new(500))
+        .expect(1)
         .mount(&server)
         .await;
 
@@ -159,5 +160,8 @@ async fn test_list_documents_error() {
 
     let result = doc_api.list_documents(params).await;
 
-    assert!(result.is_err());
+    assert!(matches!(
+        result,
+        Err(backlog_api_core::Error::UnparseableErrorResponse { status: 500, .. })
+    ));
 }

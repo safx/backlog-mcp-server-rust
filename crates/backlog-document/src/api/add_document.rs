@@ -1,6 +1,5 @@
-#[cfg(feature = "writable")]
+use super::document_form::DocumentForm;
 use backlog_api_core::{HttpMethod, IntoRequest};
-use backlog_api_macros::ToFormParams;
 use backlog_core::identifier::{DocumentId, ProjectId};
 use serde::Serialize;
 
@@ -9,17 +8,14 @@ use crate::models::DocumentResponse;
 /// Response type for adding a document.
 ///
 /// Corresponds to `POST /api/v2/documents`.
-#[cfg(feature = "writable")]
 pub type AddDocumentResponse = DocumentResponse;
 
 /// Parameters for adding a new document.
 ///
 /// Corresponds to `POST /api/v2/documents`.
-#[cfg(feature = "writable")]
-#[derive(Debug, Clone, ToFormParams)]
+#[derive(Debug, Clone)]
 pub struct AddDocumentParams {
     /// Project ID (sent as form data, not in path)
-    #[form(skip)]
     pub project_id: ProjectId,
 
     /// Document title
@@ -32,15 +28,12 @@ pub struct AddDocumentParams {
     pub emoji: Option<String>,
 
     /// Parent document ID for hierarchical placement
-    #[form(name = "parentId")]
     pub parent_id: Option<DocumentId>,
 
     /// Placement order (true = end of siblings, false = beginning)
-    #[form(name = "addLast")]
     pub add_last: Option<bool>,
 }
 
-#[cfg(feature = "writable")]
 impl AddDocumentParams {
     /// Creates a new instance with the specified project ID.
     pub fn new(project_id: impl Into<ProjectId>) -> Self {
@@ -83,21 +76,45 @@ impl AddDocumentParams {
         self.add_last = Some(add_last);
         self
     }
+
+    fn form(&self) -> DocumentForm<'_> {
+        DocumentForm {
+            title: self.title.as_deref(),
+            content: self.content.as_deref(),
+            emoji: self.emoji.as_deref(),
+            parent_id: self.parent_id.as_ref(),
+            add_last: self.add_last,
+            project_id: None,
+        }
+    }
+
+    /// Returns the unescaped form pairs as owned strings.
+    /// The HTTP request appends `projectId` after these fields.
+    pub fn to_form(&self) -> Vec<(String, String)> {
+        self.form().into_owned_pairs()
+    }
 }
 
-#[cfg(feature = "writable")]
+impl From<&AddDocumentParams> for Vec<(String, String)> {
+    fn from(params: &AddDocumentParams) -> Self {
+        params.to_form()
+    }
+}
+
 impl IntoRequest for AddDocumentParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Post
     }
 
     fn path(&self) -> String {
-        "/api/v2/documents".to_string()
+        super::DOCUMENTS_PATH.to_owned()
     }
 
     fn to_form(&self) -> impl Serialize {
-        let mut params: Vec<(String, String)> = self.into();
-        params.push(("projectId".to_string(), self.project_id.to_string()));
-        params
+        DocumentForm {
+            project_id: Some(self.project_id),
+            ..self.form()
+        }
+        .into_pairs()
     }
 }

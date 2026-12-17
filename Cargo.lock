@@ -243,7 +243,6 @@ dependencies = [
  "backlog-core",
  "chrono",
  "derive_builder",
- "reqwest",
  "schemars",
  "serde",
  "serde_json",

@@ -1,3 +1,4 @@
+use super::DOCUMENTS_PATH;
 use crate::models::DocumentCount;
 use backlog_api_core::IntoRequest;
 use backlog_api_macros::ToFormParams;
@@ -22,11 +23,10 @@ impl GetDocumentCountParams {
 
 impl IntoRequest for GetDocumentCountParams {
     fn path(&self) -> String {
-        "/api/v2/documents/count".to_string()
+        format!("{DOCUMENTS_PATH}/count")
     }
 
     fn to_query(&self) -> impl Serialize {
-        // Display also handles numeric strings parsed as EitherIdOrKey.
-        Vec::<(String, String)>::from(self)
+        super::project_query(&self.project_id_or_key)
     }
 }

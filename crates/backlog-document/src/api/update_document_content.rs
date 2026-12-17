@@ -1,6 +1,5 @@
-#[cfg(feature = "writable")]
+use super::document_form::DocumentForm;
 use backlog_api_core::{HttpMethod, IntoRequest};
-use backlog_api_macros::ToFormParams;
 use backlog_core::identifier::DocumentId;
 use serde::{Deserialize, Serialize};
 
@@ -9,7 +8,6 @@ use crate::models::DocumentResponse;
 /// Response type for updating document content.
 ///
 /// Corresponds to `PATCH /api/v2/documents/:documentId/content`.
-#[cfg(feature = "writable")]
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
@@ -29,18 +27,15 @@ pub struct UpdateDocumentContentResponse {
 /// Parameters for replacing document content.
 ///
 /// Corresponds to `PATCH /api/v2/documents/:documentId/content`.
-#[cfg(feature = "writable")]
-#[derive(Debug, Clone, ToFormParams)]
+#[derive(Debug, Clone)]
 pub struct UpdateDocumentContentParams {
     /// Document ID (path parameter)
-    #[form(skip)]
     pub document_id: DocumentId,
 
     /// Full document body as Markdown
     pub content: String,
 }
 
-#[cfg(feature = "writable")]
 impl UpdateDocumentContentParams {
     /// Creates a new instance with document ID and content.
     pub fn new(document_id: impl Into<DocumentId>, content: impl Into<String>) -> Self {
@@ -49,20 +44,36 @@ impl UpdateDocumentContentParams {
             content: content.into(),
         }
     }
+
+    fn form(&self) -> DocumentForm<'_> {
+        DocumentForm {
+            content: Some(&self.content),
+            ..DocumentForm::default()
+        }
+    }
+
+    /// Returns the unescaped form pairs as owned strings.
+    pub fn to_form(&self) -> Vec<(String, String)> {
+        self.form().into_owned_pairs()
+    }
 }
 
-#[cfg(feature = "writable")]
+impl From<&UpdateDocumentContentParams> for Vec<(String, String)> {
+    fn from(params: &UpdateDocumentContentParams) -> Self {
+        params.to_form()
+    }
+}
+
 impl IntoRequest for UpdateDocumentContentParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Patch
     }
 
     fn path(&self) -> String {
-        format!("/api/v2/documents/{}/content", self.document_id)
+        super::document_path(&self.document_id, "/content")
     }
 
     fn to_form(&self) -> impl Serialize {
-        let params: Vec<(String, String)> = self.into();
-        params
+        self.form().into_pairs()
     }
 }

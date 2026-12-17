@@ -10,7 +10,7 @@ pub type RemoveDocumentTagResponse = ();
 pub struct RemoveDocumentTagParams {
     #[form(skip)]
     pub document_id: DocumentId,
-    #[form(array, name = "tagNames")]
+    #[form(array)]
     pub tag_names: Vec<String>,
 }
 
@@ -32,9 +32,11 @@ impl IntoRequest for RemoveDocumentTagParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Delete
     }
+
     fn path(&self) -> String {
-        format!("/api/v2/documents/{}/tags", self.document_id)
+        super::document_path(&self.document_id, "/tags")
     }
+
     fn to_form(&self) -> impl Serialize {
         Vec::<(String, String)>::from(self)
     }

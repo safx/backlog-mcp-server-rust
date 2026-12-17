@@ -23,6 +23,6 @@ impl GetDocumentCommentsParams {
 
 impl IntoRequest for GetDocumentCommentsParams {
     fn path(&self) -> String {
-        format!("/api/v2/documents/{}/comments", self.document_id)
+        super::document_path(&self.document_id, "/comments")
     }
 }

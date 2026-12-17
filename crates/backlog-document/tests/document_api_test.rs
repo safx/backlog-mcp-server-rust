@@ -12,7 +12,7 @@ use wiremock::{Mock, ResponseTemplate};
 #[tokio::test]
 async fn test_download_attachment_success() {
     let server = wiremock::MockServer::start().await;
-    let doc_api = setup_document_api(&server).await;
+    let doc_api = setup_document_api(&server);
 
     let document_id_val = 12345;
     let attachment_id_val = 67890;
@@ -52,7 +52,7 @@ async fn test_download_attachment_success() {
 #[tokio::test]
 async fn test_download_attachment_error_404() {
     let server = wiremock::MockServer::start().await;
-    let doc_api = setup_document_api(&server).await;
+    let doc_api = setup_document_api(&server);
 
     let document_id_val = 12345;
     let attachment_id_val = 67891;
@@ -62,6 +62,7 @@ async fn test_download_attachment_error_404() {
             "/api/v2/documents/{document_id_val}/attachments/{attachment_id_val}"
         )))
         .respond_with(ResponseTemplate::new(404))
+        .expect(1)
         .mount(&server)
         .await;
 
@@ -71,12 +72,8 @@ async fn test_download_attachment_error_404() {
     let params = DownloadAttachmentParams::new(document_id, attachment_id);
     let result = doc_api.download_attachment(params).await;
 
-    assert!(result.is_err());
-    // Optionally, check the specific error type if desired
-    // match result.unwrap_err() {
-    //     backlog_api_core::Error::HttpStatus { status, .. } => {
-    //         assert_eq!(status, reqwest::StatusCode::NOT_FOUND)
-    //     }
-    //     _ => panic!("Expected HttpStatus error"),
-    // }
+    assert!(matches!(
+        result,
+        Err(backlog_api_core::Error::UnparseableErrorResponse { status: 404, .. })
+    ));
 }
