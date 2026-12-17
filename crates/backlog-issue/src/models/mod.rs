@@ -1,3 +1,5 @@
+//! Issue data returned by Backlog, including comments, attachments and custom fields.
+
 mod attachment;
 mod changelog;
 mod comment;
@@ -22,7 +24,7 @@ mod shared_file;
 
 pub use attachment::Attachment;
 pub use backlog_domain_models::FileContent;
-pub use changelog::ChangeLogEntry;
+pub use changelog::{AttachmentInfo, ChangeLogEntry, CustomFieldInfo};
 pub use comment::Comment;
 pub use custom_field::CustomField;
 pub use custom_field_type_id::CustomFieldTypeId;

@@ -30,11 +30,13 @@ fn benchmark_custom_field_serialization(c: &mut Criterion) {
             );
             custom_fields.insert(
                 CustomFieldId::new(base_id + 2),
-                CustomFieldInput::Numeric(i as f64 * std::f64::consts::PI),
+                CustomFieldInput::Numeric(f64::from(i) * std::f64::consts::PI),
             );
             custom_fields.insert(
                 CustomFieldId::new(base_id + 3),
-                CustomFieldInput::Date(NaiveDate::from_ymd_opt(2024, 1, 1).unwrap()),
+                CustomFieldInput::Date(
+                    NaiveDate::from_ymd_opt(2024, 1, 1).expect("valid January fixture date"),
+                ),
             );
             custom_fields.insert(
                 CustomFieldId::new(base_id + 4),
@@ -56,12 +58,9 @@ fn benchmark_custom_field_serialization(c: &mut Criterion) {
             .priority_id(PriorityId::new(2))
             .custom_fields(custom_fields)
             .build()
-            .unwrap();
+            .expect("benchmark supplies all required issue fields");
 
-        b.iter(|| {
-            let form_params: Vec<(String, String)> = black_box(&params).into();
-            form_params
-        });
+        b.iter(|| black_box(&params).to_form());
     });
 
     c.bench_function("serialize_large_multiple_list", |b| {
@@ -84,12 +83,9 @@ fn benchmark_custom_field_serialization(c: &mut Criterion) {
             .priority_id(PriorityId::new(2))
             .custom_fields(custom_fields)
             .build()
-            .unwrap();
+            .expect("benchmark supplies all required issue fields");
 
-        b.iter(|| {
-            let form_params: Vec<(String, String)> = black_box(&params).into();
-            form_params
-        });
+        b.iter(|| black_box(&params).to_form());
     });
 }
 
@@ -103,7 +99,8 @@ fn benchmark_custom_field_deserialization(c: &mut Criterion) {
         }"#;
 
         b.iter(|| {
-            let field: CustomFieldWithValue = serde_json::from_str(black_box(json)).unwrap();
+            let field: CustomFieldWithValue =
+                serde_json::from_str(black_box(json)).expect("valid custom field fixture");
             field
         });
     });
@@ -129,20 +126,21 @@ fn benchmark_custom_field_deserialization(c: &mut Criterion) {
         }"#;
 
         b.iter(|| {
-            let field: CustomFieldWithValue = serde_json::from_str(black_box(json)).unwrap();
+            let field: CustomFieldWithValue =
+                serde_json::from_str(black_box(json)).expect("valid custom field fixture");
             field
         });
     });
 
     c.bench_function("deserialize_50_custom_fields", |b| {
-        let mut fields = Vec::new();
+        let mut fields = Vec::with_capacity(50);
         for i in 0..50 {
             let field_json = match i % 4 {
                 0 => format!(
                     r#"{{"id": {i}, "fieldTypeId": 1, "name": "Text {i}", "value": "Value {i}"}}"#
                 ),
                 1 => {
-                    let value = i as f64 * 1.5;
+                    let value = f64::from(i) * 1.5;
                     format!(
                         r#"{{"id": {i}, "fieldTypeId": 3, "name": "Number {i}", "value": {value}}}"#
                     )
@@ -165,7 +163,7 @@ fn benchmark_custom_field_deserialization(c: &mut Criterion) {
         let json = format!(r#"[{}]"#, fields.join(","));
 
         b.iter(|| {
-            let fields: Vec<CustomFieldWithValue> = serde_json::from_str(black_box(&json)).unwrap();
+            let fields: Vec<CustomFieldWithValue> = serde_json::from_str(black_box(&json)).expect("valid custom field fixtures");
             fields
         });
     });
@@ -178,7 +176,9 @@ fn benchmark_custom_field_operations(c: &mut Criterion) {
             CustomFieldInput::Text("Sample text".to_string()),
             CustomFieldInput::TextArea("Multi\nLine\nText".to_string()),
             CustomFieldInput::Numeric(123.456),
-            CustomFieldInput::Date(NaiveDate::from_ymd_opt(2024, 6, 24).unwrap()),
+            CustomFieldInput::Date(
+                NaiveDate::from_ymd_opt(2024, 6, 24).expect("valid June fixture date"),
+            ),
             CustomFieldInput::SingleList {
                 id: CustomFieldItemId::new(100),
                 other_value: Some("Other".to_string()),

@@ -6,12 +6,15 @@ pub type GetParticipantListResponse = Vec<User>;
 
 /// Parameters for getting participant list for a specific issue.
 /// Corresponds to `GET /api/v2/issues/:issueIdOrKey/participants`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct GetParticipantListParams {
+    /// Issue ID or key used in the request path.
     pub issue_id_or_key: IssueIdOrKey,
 }
 
 impl GetParticipantListParams {
+    /// Builds the request parameters from the supplied identifiers.
+    #[must_use]
     pub fn new(issue_id_or_key: impl Into<IssueIdOrKey>) -> Self {
         Self {
             issue_id_or_key: issue_id_or_key.into(),

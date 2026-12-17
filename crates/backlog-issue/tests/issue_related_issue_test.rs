@@ -1,7 +1,13 @@
 #![cfg(feature = "client")]
 
 mod common;
-use common::*;
+use backlog_core::identifier::IssueId;
+use common::setup_issue_api;
+use serde_json::json;
+use wiremock::{
+    Mock, ResponseTemplate,
+    matchers::{method, path},
+};
 
 use backlog_core::IssueKey;
 use backlog_issue::GetRelatedIssuesParams;

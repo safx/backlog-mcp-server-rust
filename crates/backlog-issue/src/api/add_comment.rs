@@ -1,41 +1,45 @@
-#[cfg(feature = "writable")]
 use crate::models::Comment;
-#[cfg(feature = "writable")]
 use backlog_api_core::{Error as ApiError, HttpMethod, IntoRequest};
-#[cfg(feature = "writable")]
 use backlog_api_macros::ToFormParams;
-#[cfg(feature = "writable")]
 use backlog_core::{
     IssueIdOrKey,
     identifier::{AttachmentId, UserId},
 };
-#[cfg(feature = "writable")]
 use derive_builder::Builder;
-#[cfg(feature = "writable")]
 use serde::Serialize;
 
 /// Response type for adding a comment
-#[cfg(feature = "writable")]
 pub type AddCommentResponse = Comment;
 
-#[cfg(feature = "writable")]
-#[derive(Debug, Clone, Builder, ToFormParams)]
-#[builder(build_fn(error = "ApiError"))]
+/// Content and optional notifications and attachments for a new comment.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Builder, ToFormParams)]
+#[builder(derive(Debug), build_fn(error = "ApiError"))]
 pub struct AddCommentParams {
+    /// Issue ID or key used in the request path.
     #[builder(setter(into))]
     #[form(skip)]
     pub issue_id_or_key: IssueIdOrKey,
+    /// Body of the comment.
     #[builder(setter(into))]
     pub content: String,
+    /// Members to notify about the change.
     #[builder(default, setter(into, strip_option))]
     #[form(array, name = "notifiedUserId")]
     pub notified_user_id: Option<Vec<UserId>>,
+    /// Uploaded attachments to associate with the issue.
     #[builder(default, setter(into, strip_option))]
     #[form(array, name = "attachmentId")]
     pub attachment_id: Option<Vec<AttachmentId>>,
 }
 
-#[cfg(feature = "writable")]
+impl AddCommentParams {
+    /// Starts building the request parameters.
+    #[must_use]
+    pub fn builder() -> AddCommentParamsBuilder {
+        AddCommentParamsBuilder::default()
+    }
+}
+
 impl IntoRequest for AddCommentParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Post

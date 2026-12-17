@@ -3,15 +3,21 @@ use backlog_api_core::{HttpMethod, IntoRequest};
 use backlog_core::{IssueIdOrKey, identifier::IssueId};
 use serde::Serialize;
 
+/// Relationship created between the issues.
 pub type AddRelatedIssueResponse = RelatedIssue;
 
-#[derive(Debug, Clone, PartialEq)]
+/// Two issues to link as related.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct AddRelatedIssueParams {
+    /// Issue ID or key used in the request path.
     pub issue_id_or_key: IssueIdOrKey,
+    /// ID of the issue to link.
     pub target_issue_id: IssueId,
 }
 
 impl AddRelatedIssueParams {
+    /// Builds the request parameters from the supplied identifiers.
+    #[must_use]
     pub fn new(
         issue_id_or_key: impl Into<IssueIdOrKey>,
         target_issue_id: impl Into<IssueId>,

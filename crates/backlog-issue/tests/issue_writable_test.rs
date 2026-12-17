@@ -1,10 +1,9 @@
-#![cfg(feature = "client")]
+#![cfg(all(feature = "client", feature = "writable"))]
 
-mod common;
+mod fixtures;
 
-#[cfg(feature = "writable")]
 mod writable_tests {
-    use crate::common::{
+    use crate::fixtures::{
         create_mock_attachment, create_mock_comment, create_mock_shared_file, create_mock_user,
     };
 
@@ -68,8 +67,7 @@ mod writable_tests {
 
         let result = issue_api.add_comment(params).await;
 
-        assert!(result.is_ok());
-        let comment = result.unwrap();
+        let comment = result.expect("mock request should succeed");
         assert_eq!(comment.id, CommentId::new(1001));
         assert_eq!(comment.content, Some("This is a test comment".to_string()));
     }
@@ -176,8 +174,7 @@ mod writable_tests {
 
         let result = issue_api.link_shared_files_to_issue(params).await;
 
-        assert!(result.is_ok());
-        let shared_files = result.unwrap();
+        let shared_files = result.expect("mock request should succeed");
         assert_eq!(shared_files.len(), 2);
         assert_eq!(shared_files[0].id, SharedFileId::new(123));
         assert_eq!(shared_files[1].id, SharedFileId::new(456));
@@ -214,8 +211,7 @@ mod writable_tests {
 
         let result = issue_api.link_shared_files_to_issue(params).await;
 
-        assert!(result.is_ok());
-        let shared_files = result.unwrap();
+        let shared_files = result.expect("mock request should succeed");
         assert_eq!(shared_files.len(), 1);
         assert_eq!(shared_files[0].id, SharedFileId::new(789));
         assert_eq!(shared_files[0].name, "report.xlsx");
@@ -255,8 +251,7 @@ mod writable_tests {
         let params = GetAttachmentFileParams::new(issue_id_or_key, attachment_id);
         let result = issue_api.get_attachment_file(params).await;
 
-        assert!(result.is_ok());
-        let downloaded_file = result.unwrap();
+        let downloaded_file = result.expect("mock request should succeed");
         assert_eq!(downloaded_file.filename, expected_filename);
         assert_eq!(downloaded_file.content_type, expected_content_type);
         assert_eq!(downloaded_file.bytes, expected_body_bytes);
@@ -321,8 +316,7 @@ mod writable_tests {
 
         let result = issue_api.update_comment(params).await;
 
-        assert!(result.is_ok());
-        let comment = result.unwrap();
+        let comment = result.expect("mock request should succeed");
         assert_eq!(comment.id, CommentId::new(12345));
         assert_eq!(comment.content.unwrap(), new_content);
         assert_eq!(comment.updated, updated_time);
@@ -457,8 +451,7 @@ mod writable_tests {
 
         let result = issue_api.delete_comment(params).await;
 
-        assert!(result.is_ok());
-        let comment = result.unwrap();
+        let comment = result.expect("mock request should succeed");
         assert_eq!(comment.id, CommentId::new(12345));
         assert_eq!(comment.content.unwrap(), "Deleted comment content");
     }
@@ -572,8 +565,7 @@ mod writable_tests {
         };
 
         let result = issue_api.delete_comment(params).await;
-        assert!(result.is_ok());
-        let comment = result.unwrap();
+        let comment = result.expect("mock request should succeed");
         assert_eq!(comment.id, CommentId::new(1));
     }
 
@@ -611,8 +603,7 @@ mod writable_tests {
 
         let result = issue_api.unlink_shared_file(params).await;
 
-        assert!(result.is_ok());
-        let shared_file = result.unwrap();
+        let shared_file = result.expect("mock request should succeed");
         assert_eq!(shared_file.id, SharedFileId::new(456));
         assert_eq!(shared_file.name, "removed_document.pdf");
         assert_eq!(shared_file.dir, "/shared/docs");
@@ -734,8 +725,7 @@ mod writable_tests {
         };
 
         let result = issue_api.delete_attachment(params).await;
-        assert!(result.is_ok());
-        let attachment = result.unwrap();
+        let attachment = result.expect("mock request should succeed");
         assert_eq!(attachment.id, AttachmentId::new(12345));
         assert_eq!(attachment.name, "deleted_file.pdf");
         assert_eq!(attachment.size, 1024);
@@ -819,7 +809,6 @@ mod writable_tests {
         let params = DeleteIssueParams::new(issue_key_parsed.clone());
         let result = issue_api.delete_issue(params).await;
 
-        assert!(result.is_ok());
         let issue = result.expect("delete_issue should succeed");
         assert_eq!(issue.issue_key, issue_key_parsed);
         assert_eq!(issue.summary, "Deleted Issue");
@@ -978,7 +967,6 @@ mod writable_tests {
         let params = DeleteIssueParams::new(issue_id);
         let result = issue_api.delete_issue(params).await;
 
-        assert!(result.is_ok());
         let issue = result.expect("delete_issue by id should succeed");
         assert_eq!(issue.id, issue_id);
     }

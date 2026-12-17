@@ -155,8 +155,7 @@ mod custom_field_edge_cases_tests {
             .unwrap();
 
         let result = api.add_issue(params).await;
-        assert!(result.is_ok());
-        let issue = result.unwrap();
+        let issue = result.expect("mock request should succeed");
         assert_eq!(issue.custom_fields.len(), 1);
     }
 
@@ -229,8 +228,7 @@ mod custom_field_edge_cases_tests {
             .unwrap();
 
         let result = api.add_issue(params).await;
-        assert!(result.is_ok());
-        let issue = result.unwrap();
+        let issue = result.expect("mock request should succeed");
         assert_eq!(issue.custom_fields.len(), 4);
     }
 

@@ -44,6 +44,7 @@ pub fn expand_derive_to_form_params(input: DeriveInput) -> Result<TokenStream> {
         }
 
         impl #struct_name {
+            /// Returns unescaped query or form pairs, preserving repeated keys.
             pub fn to_form(&self) -> Vec<(String, String)> {
                 self.into()
             }

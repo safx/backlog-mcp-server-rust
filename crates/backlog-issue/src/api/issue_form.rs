@@ -1,82 +1,81 @@
-#[cfg(feature = "writable")]
 use crate::models::CustomFieldInput;
-#[cfg(feature = "writable")]
 use backlog_core::identifier::CustomFieldId;
-#[cfg(feature = "writable")]
-use std::collections::HashMap;
+use std::{collections::HashMap, fmt::Display};
 
-/// Extension trait for serializing custom fields to form parameters
-///
-/// This trait provides a method to serialize custom field values into form parameters
-/// that can be sent to the Backlog API. It handles the special case where `MultipleList`
-/// and `CheckBox` fields need to generate multiple form parameters with the same key.
-#[cfg(feature = "writable")]
-pub trait CustomFieldFormSerializer {
-    /// Serialize custom fields to form parameters
-    ///
-    /// Appends custom field parameters to the provided vector. For most custom field types,
-    /// a single parameter is added in the format `customField_{id}`. However, for `MultipleList`
-    /// and `CheckBox` types, multiple parameters with the same key are added, one for each value.
-    ///
-    /// If a custom field has an "other value" (for list types), an additional parameter
-    /// `customField_{id}_otherValue` is appended.
-    fn serialize_custom_fields(&self, params: &mut Vec<(String, String)>);
-}
+/// Ordered form pairs for issue creation and updates. Repeated keys are significant.
+#[derive(Default)]
+pub(super) struct IssueForm(Vec<(String, String)>);
 
-#[cfg(feature = "writable")]
-impl CustomFieldFormSerializer for Option<HashMap<CustomFieldId, CustomFieldInput>> {
-    fn serialize_custom_fields(&self, params: &mut Vec<(String, String)>) {
-        if let Some(custom_fields) = self {
-            for (field_id, input) in custom_fields {
-                let (value, other_value) = input.to_form_value();
+impl IssueForm {
+    pub(super) fn field(&mut self, key: &str, value: impl Display) {
+        self.0.push((key.to_owned(), value.to_string()));
+    }
 
-                // Handle multiple values differently from single values
-                match input {
-                    CustomFieldInput::MultipleList { ids, .. } => {
-                        // Multiple values need to be added as separate parameters
-                        for id in ids {
-                            params.push((format!("customField_{field_id}"), id.to_string()));
-                        }
-                    }
-                    CustomFieldInput::CheckBox(ids) => {
-                        // Multiple values need to be added as separate parameters
-                        for id in ids {
-                            params.push((format!("customField_{field_id}"), id.to_string()));
-                        }
-                    }
-                    _ => {
-                        params.push((format!("customField_{field_id}"), value));
-                    }
+    pub(super) fn optional(&mut self, key: &str, value: Option<impl Display>) {
+        if let Some(value) = value {
+            self.field(key, value);
+        }
+    }
+
+    pub(super) fn array(&mut self, key: &str, values: Option<&[impl Display]>) {
+        for value in values.unwrap_or_default() {
+            self.field(key, value);
+        }
+    }
+
+    pub(super) fn finish(
+        mut self,
+        fields: Option<&HashMap<CustomFieldId, CustomFieldInput>>,
+    ) -> Vec<(String, String)> {
+        let Some(fields) = fields else {
+            return self.0;
+        };
+        // Sort fields by numeric ID, retaining the caller's order within each selection.
+        let mut fields: Vec<_> = fields.iter().collect();
+        fields.sort_unstable_by_key(|&(id, _)| *id);
+        for (id, input) in fields {
+            let key = format!("customField_{id}");
+            // Multiple selections use one pair per item, without the usual [] suffix.
+            let other = match input {
+                CustomFieldInput::MultipleList { ids, other_value } => {
+                    self.array(&key, Some(ids));
+                    other_value.clone()
                 }
-
-                if let Some(other) = other_value {
-                    params.push((format!("customField_{field_id}_otherValue"), other));
+                CustomFieldInput::CheckBox(ids) => {
+                    self.array(&key, Some(ids));
+                    None
                 }
+                _ => {
+                    let (value, other) = input.to_form_value();
+                    self.0.push((key, value));
+                    other
+                }
+            };
+            if let Some(other) = other {
+                self.0.push((format!("customField_{id}_otherValue"), other));
             }
         }
+        self.0
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::CustomFieldInput;
     use backlog_core::identifier::{CustomFieldId, CustomFieldItemId};
     use chrono::NaiveDate;
 
     #[test]
     fn test_serialize_none_custom_fields() {
         let custom_fields: Option<HashMap<CustomFieldId, CustomFieldInput>> = None;
-        let mut params = Vec::new();
-        custom_fields.serialize_custom_fields(&mut params);
+        let params = IssueForm::default().finish(custom_fields.as_ref());
         assert_eq!(params.len(), 0);
     }
 
     #[test]
     fn test_serialize_empty_custom_fields() {
         let custom_fields: Option<HashMap<CustomFieldId, CustomFieldInput>> = Some(HashMap::new());
-        let mut params = Vec::new();
-        custom_fields.serialize_custom_fields(&mut params);
+        let params = IssueForm::default().finish(custom_fields.as_ref());
         assert_eq!(params.len(), 0);
     }
 
@@ -89,8 +88,7 @@ mod tests {
         );
         let custom_fields = Some(custom_fields);
 
-        let mut params = Vec::new();
-        custom_fields.serialize_custom_fields(&mut params);
+        let params = IssueForm::default().finish(custom_fields.as_ref());
 
         assert_eq!(params.len(), 1);
         assert_eq!(
@@ -105,8 +103,7 @@ mod tests {
         custom_fields.insert(CustomFieldId::new(101), CustomFieldInput::Numeric(123.45));
         let custom_fields = Some(custom_fields);
 
-        let mut params = Vec::new();
-        custom_fields.serialize_custom_fields(&mut params);
+        let params = IssueForm::default().finish(custom_fields.as_ref());
 
         assert_eq!(params.len(), 1);
         assert_eq!(
@@ -124,8 +121,7 @@ mod tests {
         );
         let custom_fields = Some(custom_fields);
 
-        let mut params = Vec::new();
-        custom_fields.serialize_custom_fields(&mut params);
+        let params = IssueForm::default().finish(custom_fields.as_ref());
 
         assert_eq!(params.len(), 1);
         assert_eq!(
@@ -146,8 +142,7 @@ mod tests {
         );
         let custom_fields = Some(custom_fields);
 
-        let mut params = Vec::new();
-        custom_fields.serialize_custom_fields(&mut params);
+        let params = IssueForm::default().finish(custom_fields.as_ref());
 
         assert_eq!(params.len(), 2);
         assert_eq!(
@@ -179,8 +174,7 @@ mod tests {
         );
         let custom_fields = Some(custom_fields);
 
-        let mut params = Vec::new();
-        custom_fields.serialize_custom_fields(&mut params);
+        let params = IssueForm::default().finish(custom_fields.as_ref());
 
         assert_eq!(params.len(), 3);
         assert_eq!(
@@ -209,8 +203,7 @@ mod tests {
         );
         let custom_fields = Some(custom_fields);
 
-        let mut params = Vec::new();
-        custom_fields.serialize_custom_fields(&mut params);
+        let params = IssueForm::default().finish(custom_fields.as_ref());
 
         assert_eq!(params.len(), 3);
         assert_eq!(
@@ -242,8 +235,7 @@ mod tests {
         );
         let custom_fields = Some(custom_fields);
 
-        let mut params = Vec::new();
-        custom_fields.serialize_custom_fields(&mut params);
+        let params = IssueForm::default().finish(custom_fields.as_ref());
 
         assert_eq!(params.len(), 2);
         assert_eq!(
@@ -268,8 +260,7 @@ mod tests {
         );
         let custom_fields = Some(custom_fields);
 
-        let mut params = Vec::new();
-        custom_fields.serialize_custom_fields(&mut params);
+        let params = IssueForm::default().finish(custom_fields.as_ref());
 
         assert_eq!(params.len(), 2);
         assert_eq!(
@@ -302,13 +293,11 @@ mod tests {
         );
         let custom_fields = Some(custom_fields);
 
-        let mut params = Vec::new();
-        custom_fields.serialize_custom_fields(&mut params);
+        let params = IssueForm::default().finish(custom_fields.as_ref());
 
         // Total: 1 (text) + 1 (numeric) + 2 (multiple list) = 4
         assert_eq!(params.len(), 4);
 
-        // Note: HashMap doesn't guarantee order, so we need to check existence
         assert!(params.contains(&("customField_100".to_string(), "Text".to_string())));
         assert!(params.contains(&("customField_101".to_string(), "42".to_string())));
         assert!(params.contains(&("customField_102".to_string(), "500".to_string())));

@@ -1,6 +1,5 @@
-#![cfg(feature = "client")]
+#![cfg(all(feature = "client", feature = "writable"))]
 
-#[cfg(feature = "writable")]
 use backlog_issue::AddRecentlyViewedIssueParams;
 use serde_json::json;
 use wiremock::matchers::{body_string, method, path};
@@ -12,7 +11,6 @@ use backlog_core::{IssueIdOrKey, IssueKey};
 use common::setup_issue_api;
 use std::str::FromStr;
 
-#[cfg(feature = "writable")]
 #[tokio::test]
 async fn test_add_recently_viewed_issue_with_id() {
     let mock_server = MockServer::start().await;
@@ -89,14 +87,12 @@ async fn test_add_recently_viewed_issue_with_id() {
     };
     let result = issue_api.add_recently_viewed_issue(params).await;
 
-    assert!(result.is_ok());
-    let issue = result.unwrap();
+    let issue = result.expect("mock request should succeed");
     assert_eq!(issue.id.value(), 12345);
     assert_eq!(issue.issue_key.to_string(), "TEST-1");
     assert_eq!(issue.summary, "Test Issue");
 }
 
-#[cfg(feature = "writable")]
 #[tokio::test]
 async fn test_add_recently_viewed_issue_with_key() {
     let mock_server = MockServer::start().await;
@@ -180,15 +176,13 @@ async fn test_add_recently_viewed_issue_with_key() {
     };
     let result = issue_api.add_recently_viewed_issue(params).await;
 
-    assert!(result.is_ok());
-    let issue = result.unwrap();
+    let issue = result.expect("mock request should succeed");
     assert_eq!(issue.id.value(), 12346);
     assert_eq!(issue.issue_key.to_string(), "TEST-2");
     assert_eq!(issue.summary, "Another Test Issue");
     assert_eq!(issue.assignee.as_ref().unwrap().name, "User 1");
 }
 
-#[cfg(feature = "writable")]
 #[tokio::test]
 async fn test_add_recently_viewed_issue_not_found() {
     let mock_server = MockServer::start().await;
@@ -219,7 +213,6 @@ async fn test_add_recently_viewed_issue_not_found() {
     assert!(result.is_err());
 }
 
-#[cfg(feature = "writable")]
 #[tokio::test]
 async fn test_add_recently_viewed_issue_unauthorized() {
     let mock_server = MockServer::start().await;
@@ -249,7 +242,6 @@ async fn test_add_recently_viewed_issue_unauthorized() {
     assert!(result.is_err());
 }
 
-#[cfg(feature = "writable")]
 #[tokio::test]
 async fn test_add_recently_viewed_issue_server_error() {
     let mock_server = MockServer::start().await;
@@ -269,7 +261,6 @@ async fn test_add_recently_viewed_issue_server_error() {
     assert!(result.is_err());
 }
 
-#[cfg(feature = "writable")]
 #[tokio::test]
 async fn test_add_recently_viewed_issue_with_custom_fields() {
     let mock_server = MockServer::start().await;
@@ -359,13 +350,11 @@ async fn test_add_recently_viewed_issue_with_custom_fields() {
     };
     let result = issue_api.add_recently_viewed_issue(params).await;
 
-    assert!(result.is_ok());
-    let issue = result.unwrap();
+    let issue = result.expect("mock request should succeed");
     assert_eq!(issue.id.value(), 12347);
     assert_eq!(issue.custom_fields.len(), 2);
 }
 
-#[cfg(feature = "writable")]
 #[tokio::test]
 async fn test_add_recently_viewed_issue_already_viewed() {
     let mock_server = MockServer::start().await;
@@ -443,7 +432,6 @@ async fn test_add_recently_viewed_issue_already_viewed() {
     };
     let result = issue_api.add_recently_viewed_issue(params).await;
 
-    assert!(result.is_ok());
-    let issue = result.unwrap();
+    let issue = result.expect("mock request should succeed");
     assert_eq!(issue.summary, "Already Viewed Issue");
 }

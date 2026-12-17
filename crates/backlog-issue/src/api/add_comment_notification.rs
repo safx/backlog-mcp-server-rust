@@ -1,35 +1,32 @@
-#[cfg(feature = "writable")]
 use crate::models::Comment;
-#[cfg(feature = "writable")]
 use backlog_api_core::{HttpMethod, IntoRequest};
-#[cfg(feature = "writable")]
 use backlog_api_macros::ToFormParams;
-#[cfg(feature = "writable")]
 use backlog_core::{
     IssueIdOrKey,
     identifier::{CommentId, UserId},
 };
-#[cfg(feature = "writable")]
 use serde::Serialize;
 
 /// Response type for adding comment notification
-#[cfg(feature = "writable")]
 pub type AddCommentNotificationResponse = Comment;
 
 /// Parameters for adding notifications to a comment
-#[cfg(feature = "writable")]
-#[derive(Debug, Clone, ToFormParams)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, ToFormParams)]
 pub struct AddCommentNotificationParams {
+    /// Issue ID or key used in the request path.
     #[form(skip)]
     pub issue_id_or_key: IssueIdOrKey,
+    /// ID of the comment on this issue.
     #[form(skip)]
     pub comment_id: CommentId,
+    /// Members to notify about the change.
     #[form(array, name = "notifiedUserId")]
     pub notified_user_ids: Vec<UserId>,
 }
 
-#[cfg(feature = "writable")]
 impl AddCommentNotificationParams {
+    /// Builds the request parameters from the supplied identifiers.
+    #[must_use]
     pub fn new(
         issue_id_or_key: impl Into<IssueIdOrKey>,
         comment_id: impl Into<CommentId>,
@@ -43,7 +40,6 @@ impl AddCommentNotificationParams {
     }
 }
 
-#[cfg(feature = "writable")]
 impl IntoRequest for AddCommentNotificationParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Post
@@ -62,7 +58,7 @@ impl IntoRequest for AddCommentNotificationParams {
     }
 }
 
-#[cfg(all(test, feature = "client", feature = "writable"))]
+#[cfg(all(test, feature = "client"))]
 mod tests {
     use super::*;
     use crate::api::IssueApi;
@@ -126,8 +122,7 @@ mod tests {
         );
         let result = api.add_comment_notification(params).await;
 
-        assert!(result.is_ok());
-        let comment = result.unwrap();
+        let comment = result.expect("mock request should succeed");
         assert_eq!(comment.id.value(), 12345);
         assert_eq!(comment.notifications.len(), 1);
         assert_eq!(comment.notifications[0].user.id.value(), 2);

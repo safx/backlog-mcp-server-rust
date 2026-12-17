@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use schemars::JsonSchema;
 
 /// Represents a value for a custom field list item.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schemars", derive(JsonSchema))]
 pub struct CustomFieldListItem {
     /// The ID of the list item.
@@ -53,30 +53,35 @@ pub enum CustomFieldValue {
     },
 }
 
+fn joined_ids(ids: impl IntoIterator<Item = CustomFieldItemId>) -> String {
+    use std::fmt::Write;
+
+    let mut output = String::new();
+    for id in ids {
+        if !output.is_empty() {
+            output.push(',');
+        }
+        write!(output, "{id}").expect("writing an integer to a String cannot fail");
+    }
+    output
+}
+
 impl CustomFieldValue {
-    /// Convert to form parameter value for API requests.
-    /// Returns (value, optional_other_value) tuple.
+    /// Returns the field value and optional free text, joining multiple IDs with commas.
+    #[must_use]
     pub fn to_form_value(&self) -> (String, Option<String>) {
         match self {
-            CustomFieldValue::Text(s) | CustomFieldValue::TextArea(s) => (s.clone(), None),
-            CustomFieldValue::Numeric(n) => (n.to_string(), None),
-            CustomFieldValue::Date(d) => (d.format("%Y-%m-%d").to_string(), None),
-            CustomFieldValue::SingleList { item, other_value } => {
+            Self::Text(s) | Self::TextArea(s) => (s.clone(), None),
+            Self::Numeric(n) => (n.to_string(), None),
+            Self::Date(date) => (date.to_string(), None),
+            Self::SingleList { item, other_value } | Self::Radio { item, other_value } => {
                 (item.id.to_string(), other_value.clone())
             }
-            CustomFieldValue::MultipleList { items, other_value } => {
-                let id_strings: Vec<String> =
-                    items.iter().map(|item| item.id.to_string()).collect();
-                (id_strings.join(","), other_value.clone())
-            }
-            CustomFieldValue::CheckBox(items) => {
-                let id_strings: Vec<String> =
-                    items.iter().map(|item| item.id.to_string()).collect();
-                (id_strings.join(","), None)
-            }
-            CustomFieldValue::Radio { item, other_value } => {
-                (item.id.to_string(), other_value.clone())
-            }
+            Self::MultipleList { items, other_value } => (
+                joined_ids(items.iter().map(|item| item.id)),
+                other_value.clone(),
+            ),
+            Self::CheckBox(items) => (joined_ids(items.iter().map(|item| item.id)), None),
         }
     }
 }
@@ -121,27 +126,22 @@ pub enum CustomFieldInput {
 }
 
 impl CustomFieldInput {
-    /// Convert to form parameter value for API requests.
-    /// Returns (value, optional_other_value) tuple.
+    /// Returns the field value and optional free text, joining multiple IDs with commas.
+    ///
+    /// Issue requests send each selected ID as a separate form pair.
+    #[must_use]
     pub fn to_form_value(&self) -> (String, Option<String>) {
         match self {
-            CustomFieldInput::Text(s) | CustomFieldInput::TextArea(s) => (s.clone(), None),
-            CustomFieldInput::Numeric(n) => (n.to_string(), None),
-            CustomFieldInput::Date(d) => (d.format("%Y-%m-%d").to_string(), None),
-            CustomFieldInput::SingleList { id, other_value } => {
+            Self::Text(s) | Self::TextArea(s) => (s.clone(), None),
+            Self::Numeric(n) => (n.to_string(), None),
+            Self::Date(date) => (date.to_string(), None),
+            Self::SingleList { id, other_value } | Self::Radio { id, other_value } => {
                 (id.to_string(), other_value.clone())
             }
-            CustomFieldInput::MultipleList { ids, other_value } => {
-                // For form submission, multiple values need special handling
-                // This will be handled in the form serialization logic
-                let id_strings: Vec<String> = ids.iter().map(|id| id.to_string()).collect();
-                (id_strings.join(","), other_value.clone())
+            Self::MultipleList { ids, other_value } => {
+                (joined_ids(ids.iter().copied()), other_value.clone())
             }
-            CustomFieldInput::CheckBox(ids) => {
-                let id_strings: Vec<String> = ids.iter().map(|id| id.to_string()).collect();
-                (id_strings.join(","), None)
-            }
-            CustomFieldInput::Radio { id, other_value } => (id.to_string(), other_value.clone()),
+            Self::CheckBox(ids) => (joined_ids(ids.iter().copied()), None),
         }
     }
 }

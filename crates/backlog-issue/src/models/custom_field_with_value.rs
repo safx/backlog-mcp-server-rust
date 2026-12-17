@@ -1,24 +1,16 @@
-use crate::models::{CustomFieldListItem, CustomFieldTypeId, CustomFieldValue};
+use super::{CustomField, CustomFieldTypeId, CustomFieldValue};
 use backlog_core::identifier::CustomFieldId;
-use serde::{Deserialize, Deserializer};
+use chrono::NaiveDate;
+use serde::{Deserialize, Deserializer, de::Error};
 use serde_json::Value;
 
 #[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 
-/// Raw structure for deserializing custom field from JSON
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct RawCustomField {
-    id: CustomFieldId,
-    field_type_id: CustomFieldTypeId,
-    name: String,
-    value: Value,
-    #[serde(default)]
-    other_value: Option<Value>,
-}
-
-/// Represents a custom field associated with an issue with strongly typed values.
+/// A custom field whose JSON value has been decoded according to its type ID.
+///
+/// Deserialization requires a non-null value of the declared type. Use
+/// [`CustomField`] to retain unset fields and their raw JSON values.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "schemars", derive(JsonSchema))]
 pub struct CustomFieldWithValue {
@@ -33,118 +25,72 @@ pub struct CustomFieldWithValue {
 }
 
 impl<'de> Deserialize<'de> for CustomFieldWithValue {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        let raw = RawCustomField::deserialize(deserializer)?;
-
-        let value = match raw.field_type_id {
-            CustomFieldTypeId::Text => CustomFieldValue::Text(
-                raw.value
-                    .as_str()
-                    .ok_or_else(|| {
-                        serde::de::Error::custom(format!(
-                            "Expected string for Text field '{}' (id: {})",
-                            raw.name, raw.id
-                        ))
-                    })?
-                    .to_string(),
-            ),
-            CustomFieldTypeId::TextArea => CustomFieldValue::TextArea(
-                raw.value
-                    .as_str()
-                    .ok_or_else(|| {
-                        serde::de::Error::custom(format!(
-                            "Expected string for TextArea field '{}' (id: {})",
-                            raw.name, raw.id
-                        ))
-                    })?
-                    .to_string(),
-            ),
-            CustomFieldTypeId::Numeric => {
-                CustomFieldValue::Numeric(raw.value.as_f64().ok_or_else(|| {
-                    serde::de::Error::custom(format!(
-                        "Expected number for Numeric field '{}' (id: {})",
-                        raw.name, raw.id
-                    ))
-                })?)
-            }
-            CustomFieldTypeId::Date => {
-                let date_str = raw.value.as_str().ok_or_else(|| {
-                    serde::de::Error::custom(format!(
-                        "Expected string for Date field '{}' (id: {})",
-                        raw.name, raw.id
-                    ))
-                })?;
-                let date =
-                    chrono::NaiveDate::parse_from_str(date_str, "%Y-%m-%d").map_err(|e| {
-                        serde::de::Error::custom(format!(
-                            "Invalid date format for field '{}' (id: {}): {e}",
-                            raw.name, raw.id
-                        ))
-                    })?;
-                CustomFieldValue::Date(date)
-            }
-            CustomFieldTypeId::SingleList => {
-                let item: CustomFieldListItem = serde_json::from_value(raw.value).map_err(|e| {
-                    serde::de::Error::custom(format!(
-                        "Failed to parse SingleList item for field '{}' (id: {}): {e}",
-                        raw.name, raw.id
-                    ))
-                })?;
-                let other_value = raw
-                    .other_value
-                    .as_ref()
-                    .and_then(|v| v.as_str())
-                    .map(String::from);
-                CustomFieldValue::SingleList { item, other_value }
-            }
-            CustomFieldTypeId::MultipleList => {
-                let items: Vec<CustomFieldListItem> =
-                    serde_json::from_value(raw.value).map_err(|e| {
-                        serde::de::Error::custom(format!(
-                            "Failed to parse MultipleList items for field '{}' (id: {}): {e}",
-                            raw.name, raw.id
-                        ))
-                    })?;
-                let other_value = raw
-                    .other_value
-                    .as_ref()
-                    .and_then(|v| v.as_str())
-                    .map(String::from);
-                CustomFieldValue::MultipleList { items, other_value }
-            }
-            CustomFieldTypeId::CheckBox => {
-                let items: Vec<CustomFieldListItem> =
-                    serde_json::from_value(raw.value).map_err(|e| {
-                        serde::de::Error::custom(format!(
-                            "Failed to parse CheckBox items for field '{}' (id: {}): {e}",
-                            raw.name, raw.id
-                        ))
-                    })?;
-                CustomFieldValue::CheckBox(items)
-            }
-            CustomFieldTypeId::Radio => {
-                let item: CustomFieldListItem = serde_json::from_value(raw.value).map_err(|e| {
-                    serde::de::Error::custom(format!(
-                        "Failed to parse Radio item for field '{}' (id: {}): {e}",
-                        raw.name, raw.id
-                    ))
-                })?;
-                let other_value = raw
-                    .other_value
-                    .as_ref()
-                    .and_then(|v| v.as_str())
-                    .map(String::from);
-                CustomFieldValue::Radio { item, other_value }
-            }
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let CustomField {
+            id,
+            field_type_id,
+            name,
+            value,
+            other_value,
+        } = CustomField::deserialize(deserializer)?;
+        let other_value = match other_value {
+            Some(Value::String(text)) => Some(text),
+            _ => None,
+        };
+        let expected = |kind: &str| {
+            D::Error::custom(format_args!(
+                "Expected {kind} for {field_type_id:?} field '{name}' (id: {id})"
+            ))
+        };
+        let invalid_selection = |kind: &str, error: serde_json::Error| {
+            D::Error::custom(format_args!(
+                "Failed to parse {field_type_id:?} {kind} for field '{name}' (id: {id}): {error}"
+            ))
         };
 
-        Ok(CustomFieldWithValue {
-            id: raw.id,
-            field_type_id: raw.field_type_id,
-            name: raw.name,
+        let value = match field_type_id {
+            CustomFieldTypeId::Text | CustomFieldTypeId::TextArea => {
+                let Value::String(text) = value else {
+                    return Err(expected("string"));
+                };
+                if field_type_id == CustomFieldTypeId::Text {
+                    CustomFieldValue::Text(text)
+                } else {
+                    CustomFieldValue::TextArea(text)
+                }
+            }
+            CustomFieldTypeId::Numeric => {
+                CustomFieldValue::Numeric(value.as_f64().ok_or_else(|| expected("number"))?)
+            }
+            CustomFieldTypeId::Date => {
+                let date = value.as_str().ok_or_else(|| expected("string"))?;
+                let date = NaiveDate::parse_from_str(date, "%Y-%m-%d").map_err(|error| {
+                    D::Error::custom(format_args!(
+                        "Invalid date format for field '{name}' (id: {id}): {error}"
+                    ))
+                })?;
+                CustomFieldValue::Date(date)
+            }
+            CustomFieldTypeId::SingleList => CustomFieldValue::SingleList {
+                item: serde_json::from_value(value).map_err(|e| invalid_selection("item", e))?,
+                other_value,
+            },
+            CustomFieldTypeId::MultipleList => CustomFieldValue::MultipleList {
+                items: serde_json::from_value(value).map_err(|e| invalid_selection("items", e))?,
+                other_value,
+            },
+            CustomFieldTypeId::CheckBox => CustomFieldValue::CheckBox(
+                serde_json::from_value(value).map_err(|e| invalid_selection("items", e))?,
+            ),
+            CustomFieldTypeId::Radio => CustomFieldValue::Radio {
+                item: serde_json::from_value(value).map_err(|e| invalid_selection("item", e))?,
+                other_value,
+            },
+        };
+        Ok(Self {
+            id,
+            field_type_id,
+            name,
             value,
         })
     }
@@ -154,7 +100,6 @@ impl<'de> Deserialize<'de> for CustomFieldWithValue {
 mod tests {
     use super::*;
     use backlog_core::identifier::CustomFieldItemId;
-    use chrono::NaiveDate;
 
     #[test]
     fn test_deserialize_text_field() {

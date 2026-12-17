@@ -1,15 +1,16 @@
 use crate::models::NotificationForComment;
 use backlog_api_core::IntoRequest;
-use backlog_core::IssueIdOrKey;
-use backlog_core::identifier::CommentId;
+use backlog_core::{IssueIdOrKey, identifier::CommentId};
 use serde::Serialize;
 
 /// Parameters for retrieving comment notifications
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GetCommentNotificationsParams {
+    /// Issue ID or key used in the request path.
     #[serde(skip)]
     pub issue_id_or_key: IssueIdOrKey,
+    /// ID of the comment on this issue.
     #[serde(skip)]
     pub comment_id: CommentId,
 }
@@ -18,6 +19,8 @@ pub struct GetCommentNotificationsParams {
 pub type GetCommentNotificationsResponse = Vec<NotificationForComment>;
 
 impl GetCommentNotificationsParams {
+    /// Builds the request parameters from the supplied identifiers.
+    #[must_use]
     pub fn new(issue_id_or_key: impl Into<IssueIdOrKey>, comment_id: impl Into<CommentId>) -> Self {
         Self {
             issue_id_or_key: issue_id_or_key.into(),
@@ -35,7 +38,7 @@ impl IntoRequest for GetCommentNotificationsParams {
     }
 
     fn to_query(&self) -> impl Serialize {
-        serde_json::json!({})
+        self
     }
 }
 
@@ -97,8 +100,7 @@ mod tests {
             GetCommentNotificationsParams::new(IssueKey::from_str("TEST-1").unwrap(), 123u32);
         let result = api.get_comment_notifications(params).await;
 
-        assert!(result.is_ok());
-        let notifications = result.unwrap();
+        let notifications = result.expect("mock request should succeed");
         assert_eq!(notifications.len(), 2);
 
         // Verify first notification
@@ -135,8 +137,7 @@ mod tests {
             GetCommentNotificationsParams::new(IssueKey::from_str("TEST-2").unwrap(), 456u32);
         let result = api.get_comment_notifications(params).await;
 
-        assert!(result.is_ok());
-        let notifications = result.unwrap();
+        let notifications = result.expect("mock request should succeed");
         assert_eq!(notifications.len(), 0);
     }
 

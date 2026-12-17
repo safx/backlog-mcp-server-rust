@@ -1,28 +1,23 @@
-#[cfg(feature = "writable")]
 use backlog_api_core::{HttpMethod, IntoRequest};
-#[cfg(feature = "writable")]
-use backlog_core::IssueIdOrKey;
-#[cfg(feature = "writable")]
-use backlog_core::identifier::CommentId;
+use backlog_core::{IssueIdOrKey, identifier::CommentId};
 
-#[cfg(feature = "writable")]
 use crate::models::Comment;
 
 /// Response type for delete comment operations.
-#[cfg(feature = "writable")]
 pub type DeleteCommentResponse = Comment;
 
 /// Parameters for deleting a comment from an issue.
-#[cfg(feature = "writable")]
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DeleteCommentParams {
+    /// Issue ID or key used in the request path.
     pub issue_id_or_key: IssueIdOrKey,
+    /// ID of the comment on this issue.
     pub comment_id: CommentId,
 }
 
-#[cfg(feature = "writable")]
 impl DeleteCommentParams {
     /// Creates new parameters for deleting a comment.
+    #[must_use]
     pub fn new(issue_id_or_key: impl Into<IssueIdOrKey>, comment_id: impl Into<CommentId>) -> Self {
         Self {
             issue_id_or_key: issue_id_or_key.into(),
@@ -31,7 +26,6 @@ impl DeleteCommentParams {
     }
 }
 
-#[cfg(feature = "writable")]
 impl IntoRequest for DeleteCommentParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Delete

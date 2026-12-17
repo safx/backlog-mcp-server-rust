@@ -1,28 +1,23 @@
-#[cfg(feature = "writable")]
 use backlog_api_core::{HttpMethod, IntoRequest};
-#[cfg(feature = "writable")]
-use backlog_core::IssueIdOrKey;
-#[cfg(feature = "writable")]
-use backlog_core::identifier::AttachmentId;
+use backlog_core::{IssueIdOrKey, identifier::AttachmentId};
 
-#[cfg(feature = "writable")]
 use crate::models::Attachment;
 
 /// Response type for delete attachment operations.
-#[cfg(feature = "writable")]
 pub type DeleteAttachmentResponse = Attachment;
 
 /// Parameters for deleting an attachment from an issue.
-#[cfg(feature = "writable")]
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DeleteAttachmentParams {
+    /// Issue ID or key used in the request path.
     pub issue_id_or_key: IssueIdOrKey,
+    /// ID of the attachment on this issue.
     pub attachment_id: AttachmentId,
 }
 
-#[cfg(feature = "writable")]
 impl DeleteAttachmentParams {
     /// Creates new parameters for deleting an attachment.
+    #[must_use]
     pub fn new(
         issue_id_or_key: impl Into<IssueIdOrKey>,
         attachment_id: impl Into<AttachmentId>,
@@ -34,7 +29,6 @@ impl DeleteAttachmentParams {
     }
 }
 
-#[cfg(feature = "writable")]
 impl IntoRequest for DeleteAttachmentParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Delete

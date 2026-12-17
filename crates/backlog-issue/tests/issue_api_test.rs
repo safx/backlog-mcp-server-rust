@@ -1,17 +1,27 @@
 #![cfg(feature = "client")]
 
 mod common;
-use backlog_core::{IssueKey, identifier::Identifier};
-use common::{
-    create_mock_attachment, create_mock_comment, create_mock_shared_file, create_mock_user, *,
-};
+mod fixtures;
 
+use backlog_core::{
+    IssueIdOrKey, IssueKey, User,
+    identifier::{CommentId, Identifier, IssueId, ProjectId},
+};
 use backlog_issue::{
     CommentOrder, CountCommentParams, CountIssueParamsBuilder, GetAttachmentListParams,
     GetCommentListParamsBuilder, GetCommentParams, GetIssueListParamsBuilder, GetIssueParams,
-    GetParticipantListParams, GetSharedFileListParams,
+    GetParticipantListParams, GetSharedFileListParams, Issue,
 };
+use common::setup_issue_api;
+use fixtures::{
+    create_mock_attachment, create_mock_comment, create_mock_shared_file, create_mock_user,
+};
+use serde_json::json;
 use std::str::FromStr;
+use wiremock::{
+    Mock, ResponseTemplate,
+    matchers::{method, path, query_param},
+};
 
 #[tokio::test]
 async fn test_get_issue_list_empty_params_success() {
@@ -55,8 +65,7 @@ async fn test_get_issue_list_empty_params_success() {
 
     let params = GetIssueListParamsBuilder::default().build().unwrap();
     let result = issue_api.get_issue_list(params).await;
-    assert!(result.is_ok());
-    let issues = result.unwrap();
+    let issues = result.expect("mock request should succeed");
     assert_eq!(issues.len(), 2);
     assert_eq!(issues[0].id, expected_issues[0].id);
     assert_eq!(issues[1].summary, expected_issues[1].summary);
@@ -96,8 +105,7 @@ async fn test_get_issue_list_with_project_id_param() {
         .build()
         .unwrap();
     let result = issue_api.get_issue_list(params).await;
-    assert!(result.is_ok());
-    let issues = result.unwrap();
+    let issues = result.expect("mock request should succeed");
     assert_eq!(issues.len(), 1);
     assert_eq!(issues[0].project_id, project_id);
 }
@@ -139,8 +147,7 @@ async fn test_get_comment_list_success_no_params() {
         .build()
         .unwrap();
     let result = issue_api.get_comment_list(params).await;
-    assert!(result.is_ok());
-    let comments = result.unwrap();
+    let comments = result.expect("mock request should succeed");
     assert_eq!(comments.len(), 2);
 }
 
@@ -160,14 +167,13 @@ async fn test_get_comment_list_with_params() {
         .mount(&mock_server)
         .await;
     let params = GetCommentListParamsBuilder::default()
-        .issue_id_or_key(IssueIdOrKey::Id(IssueId::new(issue_id as u32)))
+        .issue_id_or_key(IssueIdOrKey::Id(IssueId::new(issue_id)))
         .count(1u8)
         .order(CommentOrder::Asc)
         .build()
         .unwrap();
     let result = issue_api.get_comment_list(params).await;
-    assert!(result.is_ok());
-    let comments = result.unwrap();
+    let comments = result.expect("mock request should succeed");
     assert_eq!(comments.len(), 1);
 }
 
@@ -193,8 +199,7 @@ async fn test_get_attachment_list_success() {
             issue_key.parse().unwrap(),
         )))
         .await;
-    assert!(result.is_ok());
-    let attachments = result.unwrap();
+    let attachments = result.expect("mock request should succeed");
     assert_eq!(attachments.len(), 2);
     assert_eq!(attachments[0].name, "file1.txt");
     assert_eq!(attachments[1].size, 20480);
@@ -223,8 +228,7 @@ async fn test_get_participant_list_success() {
     let params = GetParticipantListParams::new(IssueKey::from_str("TESTKEY-1").unwrap());
     let result = issue_api.get_participant_list(params).await;
 
-    assert!(result.is_ok());
-    let participants = result.unwrap();
+    let participants = result.expect("mock request should succeed");
     assert_eq!(participants.len(), 3);
     assert_eq!(participants[0].user_id, Some("admin".to_string()));
     assert_eq!(participants[1].user_id, Some("alice".to_string()));
@@ -249,8 +253,7 @@ async fn test_get_participant_list_empty() {
     let params = GetParticipantListParams::new(issue_id);
     let result = issue_api.get_participant_list(params).await;
 
-    assert!(result.is_ok());
-    let participants = result.unwrap();
+    let participants = result.expect("mock request should succeed");
     assert!(participants.is_empty());
 }
 
@@ -316,8 +319,7 @@ async fn test_get_shared_file_list_success() {
             issue_key.parse().unwrap(),
         )))
         .await;
-    assert!(result.is_ok());
-    let shared_files = result.unwrap();
+    let shared_files = result.expect("mock request should succeed");
     assert_eq!(shared_files.len(), 2);
     assert_eq!(shared_files[0].name, "document.pdf");
     assert_eq!(shared_files[1].name, "photo.jpg");
@@ -343,8 +345,7 @@ async fn test_count_comment_success() {
         )))
         .await;
 
-    assert!(result.is_ok());
-    let response = result.unwrap();
+    let response = result.expect("mock request should succeed");
     assert_eq!(response.count, 5);
 }
 
@@ -372,8 +373,7 @@ async fn test_get_comment_success() {
         ))
         .await;
 
-    assert!(result.is_ok());
-    let comment = result.unwrap();
+    let comment = result.expect("mock request should succeed");
     assert_eq!(comment.id, CommentId::new(123));
     assert_eq!(comment.content, Some("This is a test comment".to_string()));
 }
@@ -396,7 +396,6 @@ async fn test_count_issue_success() {
         .expect("CountIssueParams build should succeed");
     let result = issue_api.count_issue(params).await;
 
-    assert!(result.is_ok());
     let response = result.expect("count_issue should succeed");
     assert_eq!(response.count, 42);
 }
@@ -422,7 +421,6 @@ async fn test_count_issue_with_project_id() {
         .expect("CountIssueParams with project_id should build");
     let result = issue_api.count_issue(params).await;
 
-    assert!(result.is_ok());
     let response = result.expect("count_issue with project_id should succeed");
     assert_eq!(response.count, 10);
 }
@@ -519,7 +517,6 @@ async fn test_get_issue_success() {
     let params = GetIssueParams::new(IssueKey::from_str(issue_key).unwrap());
     let result = issue_api.get_issue(params).await;
 
-    assert!(result.is_ok());
     let issue = result.expect("get_issue should succeed");
     assert_eq!(issue.issue_key.to_string(), issue_key);
     assert_eq!(issue.summary, "Test issue");

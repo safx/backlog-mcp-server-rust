@@ -1,28 +1,23 @@
-#[cfg(feature = "writable")]
 use backlog_api_core::{HttpMethod, IntoRequest};
-#[cfg(feature = "writable")]
-use backlog_core::IssueIdOrKey;
-#[cfg(feature = "writable")]
-use backlog_core::identifier::SharedFileId;
+use backlog_core::{IssueIdOrKey, identifier::SharedFileId};
 
-#[cfg(feature = "writable")]
 use crate::models::SharedFile;
 
 /// Response type for unlink shared file operations.
-#[cfg(feature = "writable")]
 pub type UnlinkSharedFileResponse = SharedFile;
 
 /// Parameters for unlinking a shared file from an issue.
-#[cfg(feature = "writable")]
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct UnlinkSharedFileParams {
+    /// Issue ID or key used in the request path.
     pub issue_id_or_key: IssueIdOrKey,
+    /// ID of the file to unlink.
     pub shared_file_id: SharedFileId,
 }
 
-#[cfg(feature = "writable")]
 impl UnlinkSharedFileParams {
     /// Creates new parameters for unlinking a shared file.
+    #[must_use]
     pub fn new(
         issue_id_or_key: impl Into<IssueIdOrKey>,
         shared_file_id: impl Into<SharedFileId>,
@@ -34,7 +29,6 @@ impl UnlinkSharedFileParams {
     }
 }
 
-#[cfg(feature = "writable")]
 impl IntoRequest for UnlinkSharedFileParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Delete

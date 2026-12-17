@@ -3,14 +3,13 @@ use backlog_core::{Star, User, identifier::CommentId};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-// Conditionally import and derive JsonSchema
 #[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 
 /// Represents a comment on a Backlog issue.
 ///
 /// Corresponds to the `Comment` object in the Backlog API.
-#[derive(Deserialize, Serialize, Debug, Clone, PartialEq)]
+#[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "schemars", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Comment {

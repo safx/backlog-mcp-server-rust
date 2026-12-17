@@ -7,7 +7,7 @@ use serde_json::Value;
 use schemars::JsonSchema;
 
 /// Represents a custom field associated with an issue.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schemars", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct CustomField {

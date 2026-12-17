@@ -1,84 +1,94 @@
-#[cfg(feature = "writable")]
 use crate::models::Issue;
-#[cfg(feature = "writable")]
 use backlog_api_core::{Error as ApiError, HttpMethod, IntoRequest};
-#[cfg(feature = "writable")]
+use backlog_api_macros::ToFormParams;
 use backlog_core::ApiDate;
-#[cfg(feature = "writable")]
 use backlog_core::identifier::{
     AttachmentId, CategoryId, IssueId, IssueTypeId, MilestoneId, PriorityId, ProjectId, UserId,
 };
-#[cfg(feature = "writable")]
 use derive_builder::Builder;
-#[cfg(feature = "writable")]
 use serde::Serialize;
 
-#[cfg(feature = "writable")]
-use backlog_api_macros::ToFormParams;
-
-#[cfg(feature = "writable")]
+/// Issue created from calendar date parameters.
 pub type AddIssueWithApiDateResponse = Issue;
 
-/// Example implementation using ApiDate for automatic date formatting
-///
-/// This demonstrates how ApiDate can eliminate the need for special handling
-/// of DateTime<Utc> fields in API parameters.
-#[cfg(feature = "writable")]
-#[derive(Debug, Builder, ToFormParams)]
-#[builder(build_fn(error = "ApiError"))]
+/// Creates an issue using [`ApiDate`] for start and due dates.
+#[derive(Debug, Clone, PartialEq, Builder, ToFormParams)]
+#[builder(derive(Debug), build_fn(error = "ApiError"))]
 pub struct AddIssueWithApiDateParams {
+    /// Project where the issue will be created.
     #[builder(setter(into))]
     #[form(name = "projectId")]
     pub project_id: ProjectId,
+    /// Title displayed in issue lists.
     #[builder(setter(into))]
     pub summary: String,
+    /// Parent issue to associate with this issue.
     #[builder(default, setter(into, strip_option))]
     #[form(name = "parentIssueId")]
     pub parent_issue_id: Option<IssueId>,
+    /// Body in the project’s text formatting syntax.
     #[builder(default, setter(into, strip_option))]
     pub description: Option<String>,
 
-    // Using ApiDate for automatic formatting - no special attributes needed!
+    /// Scheduled start, sent as a UTC calendar date.
     #[builder(default, setter(into, strip_option))]
     #[form(name = "startDate")]
     pub start_date: Option<ApiDate>,
+    /// Deadline, sent as a UTC calendar date.
     #[builder(default, setter(into, strip_option))]
     #[form(name = "dueDate")]
     pub due_date: Option<ApiDate>,
 
+    /// Estimated effort in hours.
     #[builder(default, setter(into, strip_option))]
     #[form(name = "estimatedHours")]
     pub estimated_hours: Option<f32>,
+    /// Recorded effort in hours.
     #[builder(default, setter(into, strip_option))]
     #[form(name = "actualHours")]
     pub actual_hours: Option<f32>,
+    /// Issue type defined by the project.
     #[builder(setter(into))]
     #[form(name = "issueTypeId")]
     pub issue_type_id: IssueTypeId,
+    /// Categories to assign to the issue.
     #[builder(default, setter(into, strip_option))]
     #[form(array, name = "categoryId")]
     pub category_id: Option<Vec<CategoryId>>,
+    /// Versions affected by the issue.
     #[builder(default, setter(into, strip_option))]
     #[form(array, name = "versionId")]
     pub version_id: Option<Vec<MilestoneId>>,
+    /// Milestones targeted by the issue.
     #[builder(default, setter(into, strip_option))]
     #[form(array, name = "milestoneId")]
     pub milestone_id: Option<Vec<MilestoneId>>,
+    /// Priority to assign.
     #[builder(setter(into))]
     #[form(name = "priorityId")]
     pub priority_id: PriorityId,
+    /// Member to assign the issue to.
     #[builder(default, setter(into, strip_option))]
     #[form(name = "assigneeId")]
     pub assignee_id: Option<UserId>,
+    /// Members to notify about the change.
     #[builder(default, setter(into, strip_option))]
     #[form(array, name = "notifiedUserId")]
     pub notified_user_ids: Option<Vec<UserId>>,
+    /// Uploaded attachments to associate with the issue.
     #[builder(default, setter(into, strip_option))]
     #[form(array, name = "attachmentId")]
     pub attachment_ids: Option<Vec<AttachmentId>>,
 }
 
-#[cfg(feature = "writable")]
+impl AddIssueWithApiDateParams {
+    /// Starts building the request parameters.
+    #[must_use]
+    pub fn builder() -> AddIssueWithApiDateParamsBuilder {
+        AddIssueWithApiDateParamsBuilder::default()
+    }
+}
+
 impl IntoRequest for AddIssueWithApiDateParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Post
@@ -118,12 +128,16 @@ mod tests {
 
         // Check that ApiDate fields are properly formatted
         let start_date_param = form_params.iter().find(|(key, _)| key == "startDate");
-        assert!(start_date_param.is_some());
-        assert_eq!(start_date_param.unwrap().1, "2024-06-24");
+        assert_eq!(
+            start_date_param.map(|(_, value)| value.as_str()),
+            Some("2024-06-24")
+        );
 
         let due_date_param = form_params.iter().find(|(key, _)| key == "dueDate");
-        assert!(due_date_param.is_some());
-        assert_eq!(due_date_param.unwrap().1, "2024-12-31");
+        assert_eq!(
+            due_date_param.map(|(_, value)| value.as_str()),
+            Some("2024-12-31")
+        );
     }
 
     #[test]
@@ -143,7 +157,9 @@ mod tests {
         let form_params: Vec<(String, String)> = (&params).into();
         let start_date_param = form_params.iter().find(|(key, _)| key == "startDate");
 
-        assert!(start_date_param.is_some());
-        assert_eq!(start_date_param.unwrap().1, "2024-01-15");
+        assert_eq!(
+            start_date_param.map(|(_, value)| value.as_str()),
+            Some("2024-01-15")
+        );
     }
 }

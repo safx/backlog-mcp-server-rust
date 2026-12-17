@@ -1,24 +1,21 @@
-#[cfg(feature = "writable")]
 use crate::models::Issue;
-#[cfg(feature = "writable")]
 use backlog_api_core::{HttpMethod, IntoRequest};
-#[cfg(feature = "writable")]
 use backlog_core::IssueIdOrKey;
 
 /// Response type for deleting an issue
-#[cfg(feature = "writable")]
 pub type DeleteIssueResponse = Issue;
 
 /// Parameters for deleting a specific issue.
 /// Corresponds to `DELETE /api/v2/issues/:issueIdOrKey`.
-#[cfg(feature = "writable")]
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DeleteIssueParams {
+    /// Issue ID or key used in the request path.
     pub issue_id_or_key: IssueIdOrKey,
 }
 
-#[cfg(feature = "writable")]
 impl DeleteIssueParams {
+    /// Builds the request parameters from the supplied identifiers.
+    #[must_use]
     pub fn new(issue_id_or_key: impl Into<IssueIdOrKey>) -> Self {
         Self {
             issue_id_or_key: issue_id_or_key.into(),
@@ -26,7 +23,6 @@ impl DeleteIssueParams {
     }
 }
 
-#[cfg(feature = "writable")]
 impl IntoRequest for DeleteIssueParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Delete
@@ -37,7 +33,7 @@ impl IntoRequest for DeleteIssueParams {
     }
 }
 
-#[cfg(all(test, feature = "writable"))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use backlog_core::IssueKey;

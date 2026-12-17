@@ -1,14 +1,13 @@
 use backlog_core::{User, activity::NotificationReason, identifier::NotificationId};
 use serde::{Deserialize, Serialize};
 
-// Conditionally import and derive JsonSchema
 #[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 
 /// Represents a notification related to an issue or comment.
 ///
 /// Notifications inform users about activities they are involved in or subscribed to.
-#[derive(Deserialize, Serialize, Debug, Clone, PartialEq)]
+#[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "schemars", derive(JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct NotificationForComment {

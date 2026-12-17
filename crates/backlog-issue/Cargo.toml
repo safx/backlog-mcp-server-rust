@@ -9,7 +9,7 @@ default = ["client"]
 # `IssueApi`, which sends requests with `backlog-client`. Without it, the crate provides the
 # parameter and response types for `IntoRequest::to_http_request` and `parse_response`.
 client = ["dep:backlog-client"]
-writable = [ "backlog-client?/writable" ]
+writable = ["backlog-client?/writable"]
 schemars = ["dep:schemars", "backlog-domain-models/schemars", "backlog-core/schemars"]
 
 [dependencies]
@@ -23,13 +23,12 @@ serde_json = { workspace = true }
 serde_repr = { workspace = true }
 chrono = { workspace = true }
 derive_builder = { workspace = true }
-schemars = { workspace = true, features = ["chrono04"], optional = true }
+schemars = { workspace = true, optional = true }
 
 [dev-dependencies]
 backlog-client = { path = "../backlog-client", features = ["test-utils"] }
 wiremock = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
-serde_json = { workspace = true }
 criterion = { version = "0.8", features = ["html_reports"] }
 
 [[bench]]

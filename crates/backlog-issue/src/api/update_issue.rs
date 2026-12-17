@@ -1,12 +1,6 @@
-#[cfg(feature = "writable")]
-use super::custom_field_utils::CustomFieldFormSerializer;
-#[cfg(feature = "writable")]
+use super::issue_form::IssueForm;
 use crate::models::{CustomFieldInput, Issue};
-#[cfg(feature = "writable")]
 use backlog_api_core::{Error as ApiError, HttpMethod, IntoRequest};
-#[cfg(feature = "writable")]
-use backlog_api_macros::ToFormParams;
-#[cfg(feature = "writable")]
 use backlog_core::{
     ApiDate, IssueIdOrKey,
     identifier::{
@@ -14,84 +8,81 @@ use backlog_core::{
         ResolutionId, UserId,
     },
 };
-#[cfg(feature = "writable")]
 use derive_builder::Builder;
-#[cfg(feature = "writable")]
 use serde::Serialize;
-#[cfg(feature = "writable")]
 use std::collections::HashMap;
 
 /// Response type for updating an issue
-#[cfg(feature = "writable")]
 pub type UpdateIssueResponse = Issue;
 
-#[cfg(feature = "writable")]
-#[derive(Debug, Clone, Builder, ToFormParams)]
-#[builder(setter(strip_option, into))]
-#[builder(build_fn(error = "ApiError"))]
+/// Changes to an issue. Omitted fields are left unchanged.
+#[derive(Debug, Clone, PartialEq, Builder)]
+#[builder(derive(Debug), build_fn(error = "ApiError"))]
 pub struct UpdateIssueParams {
+    /// Issue ID or key used in the request path.
     #[builder(setter(into))]
-    #[form(skip)]
     pub issue_id_or_key: IssueIdOrKey,
+    /// Title displayed in issue lists.
     #[builder(default, setter(into, strip_option))]
     pub summary: Option<String>,
+    /// Parent issue to associate with this issue.
     #[builder(default, setter(into, strip_option))]
-    #[form(name = "parentIssueId")]
     pub parent_issue_id: Option<IssueId>,
+    /// Body in the project’s text formatting syntax.
     #[builder(default, setter(into, strip_option))]
     pub description: Option<String>,
+    /// Scheduled start, sent as a UTC calendar date.
     #[builder(default, setter(into, strip_option))]
-    #[form(name = "startDate")]
     pub start_date: Option<ApiDate>,
+    /// Deadline, sent as a UTC calendar date.
     #[builder(default, setter(into, strip_option))]
-    #[form(name = "dueDate")]
     pub due_date: Option<ApiDate>,
+    /// Estimated effort in hours.
     #[builder(default, setter(into, strip_option))]
-    #[form(name = "estimatedHours")]
     pub estimated_hours: Option<f32>,
+    /// Recorded effort in hours.
     #[builder(default, setter(into, strip_option))]
-    #[form(name = "actualHours")]
     pub actual_hours: Option<f32>,
+    /// Issue type defined by the project.
     #[builder(default, setter(into, strip_option))]
-    #[form(name = "issueTypeId")]
     pub issue_type_id: Option<IssueTypeId>,
+    /// Categories to assign to the issue.
     #[builder(default, setter(into, strip_option))]
-    #[form(array, name = "categoryId")]
     pub category_id: Option<Vec<CategoryId>>,
+    /// Versions affected by the issue.
     #[builder(default, setter(into, strip_option))]
-    #[form(array, name = "versionId")]
     pub version_id: Option<Vec<MilestoneId>>,
+    /// Milestones targeted by the issue.
     #[builder(default, setter(into, strip_option))]
-    #[form(array, name = "milestoneId")]
     pub milestone_id: Option<Vec<MilestoneId>>,
+    /// Priority to assign.
     #[builder(default, setter(into, strip_option))]
-    #[form(name = "priorityId")]
     pub priority_id: Option<PriorityId>,
+    /// Member to assign the issue to.
     #[builder(default, setter(into, strip_option))]
-    #[form(name = "assigneeId")]
     pub assignee_id: Option<UserId>,
+    /// Members to notify about the change.
     #[builder(default, setter(into, strip_option))]
-    #[form(array, name = "notifiedUserId")]
     pub notified_user_id: Option<Vec<UserId>>,
+    /// Uploaded attachments to associate with the issue.
     #[builder(default, setter(into, strip_option))]
-    #[form(array, name = "attachmentId")]
     pub attachment_id: Option<Vec<AttachmentId>>,
+    /// New workflow status ID.
     #[builder(default, setter(into, strip_option))]
-    #[form(name = "statusId")]
     pub status_id: Option<String>,
+    /// Resolution to apply.
     #[builder(default, setter(into, strip_option))]
-    #[form(name = "resolutionId")]
     pub resolution_id: Option<ResolutionId>,
+    /// Comment to include with the update.
     #[builder(default, setter(into, strip_option))]
     pub comment: Option<String>,
+    /// Values keyed by the project’s custom field IDs.
     #[builder(default, setter(custom))]
-    #[form(skip)]
     pub custom_fields: Option<HashMap<CustomFieldId, CustomFieldInput>>,
 }
 
-#[cfg(feature = "writable")]
 impl UpdateIssueParamsBuilder {
-    /// Set custom fields for the issue
+    /// Replaces all custom fields previously set on this builder.
     pub fn custom_fields(
         &mut self,
         custom_fields: HashMap<CustomFieldId, CustomFieldInput>,
@@ -100,16 +91,58 @@ impl UpdateIssueParamsBuilder {
         self
     }
 
-    /// Add a single custom field
+    /// Sets one custom field, replacing any previous value for the same ID.
     pub fn custom_field(&mut self, field_id: CustomFieldId, value: CustomFieldInput) -> &mut Self {
-        let mut fields = self.custom_fields.clone().flatten().unwrap_or_default();
-        fields.insert(field_id, value);
-        self.custom_fields = Some(Some(fields));
+        self.custom_fields
+            .get_or_insert_default()
+            .get_or_insert_default()
+            .insert(field_id, value);
         self
     }
 }
 
-#[cfg(feature = "writable")]
+impl UpdateIssueParams {
+    /// Starts building the request parameters.
+    #[must_use]
+    pub fn builder() -> UpdateIssueParamsBuilder {
+        UpdateIssueParamsBuilder::default()
+    }
+
+    /// Returns the complete request body as ordered, unescaped form pairs.
+    ///
+    /// Custom fields follow standard fields in ascending field ID order.
+    /// Multiple selections repeat the same key in selection order.
+    #[must_use]
+    pub fn to_form(&self) -> Vec<(String, String)> {
+        let mut form = IssueForm::default();
+        form.optional("summary", self.summary.as_deref());
+        form.optional("parentIssueId", self.parent_issue_id);
+        form.optional("description", self.description.as_deref());
+        form.optional("startDate", self.start_date);
+        form.optional("dueDate", self.due_date);
+        form.optional("estimatedHours", self.estimated_hours);
+        form.optional("actualHours", self.actual_hours);
+        form.optional("issueTypeId", self.issue_type_id);
+        form.array("categoryId[]", self.category_id.as_deref());
+        form.array("versionId[]", self.version_id.as_deref());
+        form.array("milestoneId[]", self.milestone_id.as_deref());
+        form.optional("priorityId", self.priority_id);
+        form.optional("assigneeId", self.assignee_id);
+        form.array("notifiedUserId[]", self.notified_user_id.as_deref());
+        form.array("attachmentId[]", self.attachment_id.as_deref());
+        form.optional("statusId", self.status_id.as_deref());
+        form.optional("resolutionId", self.resolution_id);
+        form.optional("comment", self.comment.as_deref());
+        form.finish(self.custom_fields.as_ref())
+    }
+}
+
+impl From<&UpdateIssueParams> for Vec<(String, String)> {
+    fn from(params: &UpdateIssueParams) -> Self {
+        params.to_form()
+    }
+}
+
 impl IntoRequest for UpdateIssueParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Patch
@@ -120,9 +153,7 @@ impl IntoRequest for UpdateIssueParams {
     }
 
     fn to_form(&self) -> impl Serialize {
-        let mut params: Vec<(String, String)> = self.into();
-        self.custom_fields.serialize_custom_fields(&mut params);
-        params
+        UpdateIssueParams::to_form(self)
     }
 }
 
@@ -130,41 +161,6 @@ impl IntoRequest for UpdateIssueParams {
 mod tests {
     use super::*;
     use chrono::NaiveDate;
-
-    // Helper function to get form params including custom fields
-    fn get_form_params(params: &UpdateIssueParams) -> Vec<(String, String)> {
-        // First get standard params
-        let mut form_params: Vec<(String, String)> = params.into();
-
-        // Then add custom fields manually
-        if let Some(ref custom_fields) = params.custom_fields {
-            for (field_id, input) in custom_fields {
-                let (value, other_value) = input.to_form_value();
-
-                match input {
-                    CustomFieldInput::MultipleList { ids, .. } => {
-                        for id in ids {
-                            form_params.push((format!("customField_{field_id}"), id.to_string()));
-                        }
-                    }
-                    CustomFieldInput::CheckBox(ids) => {
-                        for id in ids {
-                            form_params.push((format!("customField_{field_id}"), id.to_string()));
-                        }
-                    }
-                    _ => {
-                        form_params.push((format!("customField_{field_id}"), value));
-                    }
-                }
-
-                if let Some(other) = other_value {
-                    form_params.push((format!("customField_{field_id}_otherValue"), other));
-                }
-            }
-        }
-
-        form_params
-    }
 
     #[test]
     fn test_update_custom_fields_text() {
@@ -175,11 +171,13 @@ mod tests {
         );
 
         let params = builder.build().unwrap();
-        let form_params = get_form_params(&params);
+        let form_params = params.to_form();
 
         let custom_field = form_params.iter().find(|(key, _)| key == "customField_10");
-        assert!(custom_field.is_some());
-        assert_eq!(custom_field.unwrap().1, "Updated text");
+        assert_eq!(
+            custom_field.map(|(_, value)| value.as_str()),
+            Some("Updated text")
+        );
     }
 
     #[test]
@@ -191,10 +189,12 @@ mod tests {
         );
 
         let params = builder.build().unwrap();
-        let form_params = get_form_params(&params);
+        let form_params = params.to_form();
 
         let custom_field = form_params.iter().find(|(key, _)| key == "customField_30");
-        assert!(custom_field.is_some());
-        assert_eq!(custom_field.unwrap().1, "2024-12-31");
+        assert_eq!(
+            custom_field.map(|(_, value)| value.as_str()),
+            Some("2024-12-31")
+        );
     }
 }

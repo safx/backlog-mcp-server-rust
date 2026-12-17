@@ -5,7 +5,19 @@ use std::fmt;
 ///
 /// Defines conditions used in Backlog API's `parentChild` parameter.
 #[repr(u8)]
-#[derive(Eq, PartialEq, Debug, Clone, Copy, Hash, Serialize_repr, Deserialize_repr, Default)]
+#[derive(
+    Eq,
+    PartialEq,
+    Debug,
+    Clone,
+    Copy,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize_repr,
+    Deserialize_repr,
+    Default,
+)]
 pub enum ParentChildCondition {
     /// All issues (no filtering by parent/child status)
     #[default]
@@ -25,7 +37,8 @@ pub enum ParentChildCondition {
 }
 
 impl ParentChildCondition {
-    /// Get description text for the condition
+    /// Returns the English label for this filter.
+    #[must_use]
     pub fn description(&self) -> &'static str {
         match self {
             ParentChildCondition::All => "All issues (no filtering by parent/child status)",
@@ -38,7 +51,8 @@ impl ParentChildCondition {
         }
     }
 
-    /// Get all available conditions
+    /// Returns the conditions in ascending API code order.
+    #[must_use]
     pub fn all() -> &'static [ParentChildCondition] {
         &[
             ParentChildCondition::All,

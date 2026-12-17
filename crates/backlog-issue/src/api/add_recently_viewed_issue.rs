@@ -3,19 +3,18 @@ use backlog_api_core::{HttpMethod, IntoRequest};
 use backlog_core::IssueIdOrKey;
 use serde::Serialize;
 
+/// Issue added to the current user’s recent history.
 pub type AddRecentlyViewedIssueResponse = Issue;
 
 /// Parameters for adding a recently viewed issue
 ///
 /// Corresponds to `POST /api/v2/users/myself/recentlyViewedIssues`.
-#[cfg(feature = "writable")]
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct AddRecentlyViewedIssueParams {
     /// Issue ID or issue key
     pub issue_id_or_key: IssueIdOrKey,
 }
 
-#[cfg(feature = "writable")]
 impl From<&AddRecentlyViewedIssueParams> for Vec<(String, String)> {
     fn from(params: &AddRecentlyViewedIssueParams) -> Self {
         vec![(
@@ -25,7 +24,6 @@ impl From<&AddRecentlyViewedIssueParams> for Vec<(String, String)> {
     }
 }
 
-#[cfg(feature = "writable")]
 impl IntoRequest for AddRecentlyViewedIssueParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Post
@@ -41,7 +39,7 @@ impl IntoRequest for AddRecentlyViewedIssueParams {
     }
 }
 
-#[cfg(all(test, feature = "writable"))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use backlog_core::{IssueKey, identifier::IssueId};

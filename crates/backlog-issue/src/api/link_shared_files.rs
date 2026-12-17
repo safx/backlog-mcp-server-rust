@@ -1,33 +1,35 @@
-#[cfg(feature = "writable")]
 use crate::models::SharedFile;
-#[cfg(feature = "writable")]
 use backlog_api_core::{Error as ApiError, HttpMethod, IntoRequest};
-#[cfg(feature = "writable")]
 use backlog_api_macros::ToFormParams;
-#[cfg(feature = "writable")]
 use backlog_core::{IssueIdOrKey, identifier::SharedFileId};
-#[cfg(feature = "writable")]
 use derive_builder::Builder;
-#[cfg(feature = "writable")]
 use serde::Serialize;
 
 /// Response type for linking shared files to an issue
-#[cfg(feature = "writable")]
 pub type LinkSharedFilesToIssueResponse = Vec<SharedFile>;
 
-#[cfg(feature = "writable")]
-#[derive(Debug, Clone, Builder, ToFormParams)]
-#[builder(build_fn(error = "ApiError"))]
+/// Shared files to associate with an issue.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Builder, ToFormParams)]
+#[builder(derive(Debug), build_fn(error = "ApiError"))]
 pub struct LinkSharedFilesToIssueParams {
+    /// Issue ID or key used in the request path.
     #[builder(setter(into))]
     #[form(skip)]
     pub issue_id_or_key: IssueIdOrKey,
+    /// Shared files to link, in request order.
     #[builder(setter(into))]
     #[form(array, name = "fileId")]
     pub shared_file_ids: Vec<SharedFileId>,
 }
 
-#[cfg(feature = "writable")]
+impl LinkSharedFilesToIssueParams {
+    /// Starts building the request parameters.
+    #[must_use]
+    pub fn builder() -> LinkSharedFilesToIssueParamsBuilder {
+        LinkSharedFilesToIssueParamsBuilder::default()
+    }
+}
+
 impl IntoRequest for LinkSharedFilesToIssueParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Post

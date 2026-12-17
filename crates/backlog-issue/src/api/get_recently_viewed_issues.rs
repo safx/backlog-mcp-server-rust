@@ -8,18 +8,20 @@ use serde::{Deserialize, Serialize};
 /// An issue and its most recent view timestamp.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RecentlyViewedIssue {
+    /// Issue the user viewed.
     pub issue: Issue,
-    /// When the issue was most recently viewed, rather than modified.
+    /// Most recent view time for the current user.
     pub updated: DateTime<Utc>,
 }
 
+/// Recently viewed issues together with their view times.
 pub type GetRecentlyViewedIssuesResponse = Vec<RecentlyViewedIssue>;
 
 /// Parameters for getting recently viewed issues
 ///
 /// Corresponds to `GET /api/v2/users/myself/recentlyViewedIssues`.
-#[derive(Debug, Clone, Builder, ToFormParams)]
-#[builder(build_fn(error = "ApiError"))]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Builder, ToFormParams)]
+#[builder(derive(Debug), build_fn(error = "ApiError"))]
 pub struct GetRecentlyViewedIssuesParams {
     /// Order of results ("asc" or "desc", default: "desc")
     #[builder(default, setter(into, strip_option))]
@@ -32,6 +34,20 @@ pub struct GetRecentlyViewedIssuesParams {
     /// Number of results (1-100, default: 20)
     #[builder(default, setter(into, strip_option))]
     pub count: Option<u32>,
+}
+
+impl GetRecentlyViewedIssuesParams {
+    /// Creates a request with all optional parameters omitted.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Starts building the request parameters.
+    #[must_use]
+    pub fn builder() -> GetRecentlyViewedIssuesParamsBuilder {
+        GetRecentlyViewedIssuesParamsBuilder::default()
+    }
 }
 
 impl IntoRequest for GetRecentlyViewedIssuesParams {

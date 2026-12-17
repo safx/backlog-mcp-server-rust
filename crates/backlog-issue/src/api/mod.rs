@@ -1,3 +1,5 @@
+//! Request parameters, response types and the optional HTTP client for issue endpoints.
+
 // Main API struct
 #[cfg(feature = "client")]
 mod issue_api;
@@ -33,8 +35,6 @@ mod add_recently_viewed_issue;
 #[cfg(feature = "writable")]
 mod add_related_issue;
 #[cfg(feature = "writable")]
-mod custom_field_utils;
-#[cfg(feature = "writable")]
 mod delete_attachment;
 #[cfg(feature = "writable")]
 mod delete_comment;
@@ -42,6 +42,8 @@ mod delete_comment;
 mod delete_issue;
 #[cfg(feature = "writable")]
 mod delete_related_issue;
+#[cfg(feature = "writable")]
+mod issue_form;
 #[cfg(feature = "writable")]
 mod link_shared_files;
 #[cfg(feature = "writable")]

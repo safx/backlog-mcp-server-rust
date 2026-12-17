@@ -112,8 +112,7 @@ mod custom_field_integration_tests {
             .unwrap();
 
         let result = api.add_issue(params).await;
-        assert!(result.is_ok());
-        let issue = result.unwrap();
+        let issue = result.expect("mock request should succeed");
         assert_eq!(issue.summary, "Test Issue with Custom Fields");
         assert_eq!(issue.custom_fields.len(), 3);
     }
@@ -214,8 +213,7 @@ mod custom_field_integration_tests {
             .unwrap();
 
         let result = api.update_issue(params).await;
-        assert!(result.is_ok());
-        let issue = result.unwrap();
+        let issue = result.expect("mock request should succeed");
         assert_eq!(issue.summary, "Updated Issue");
         assert_eq!(issue.custom_fields.len(), 2);
     }
@@ -330,8 +328,7 @@ mod custom_field_integration_tests {
             .unwrap();
 
         let result = api.add_issue(params).await;
-        assert!(result.is_ok());
-        let issue = result.unwrap();
+        let issue = result.expect("mock request should succeed");
         assert_eq!(issue.custom_fields.len(), 8);
     }
 
@@ -390,8 +387,7 @@ mod custom_field_integration_tests {
             .unwrap();
 
         let result = api.add_issue(params).await;
-        assert!(result.is_ok());
-        let issue = result.unwrap();
+        let issue = result.expect("mock request should succeed");
         assert_eq!(issue.custom_fields.len(), 0);
     }
 }

@@ -1,7 +1,12 @@
 #![cfg(feature = "client")]
 
 mod common;
-use common::*;
+use common::setup_issue_api;
+use serde_json::json;
+use wiremock::{
+    Mock, ResponseTemplate,
+    matchers::{method, path, query_param},
+};
 
 use backlog_core::identifier::Identifier;
 use backlog_issue::GetRecentlyViewedIssuesParamsBuilder;
@@ -64,8 +69,7 @@ async fn test_get_recently_viewed_issues_no_params() {
         .build()
         .unwrap();
     let result = issue_api.get_recently_viewed_issues(params).await;
-    assert!(result.is_ok());
-    let issues = result.unwrap();
+    let issues = result.expect("mock request should succeed");
     assert_eq!(issues.len(), 2);
     assert_eq!(issues[0].issue.id.value(), 10);
     assert_eq!(issues[0].issue.summary, "Recently viewed issue 1");
@@ -116,8 +120,7 @@ async fn test_get_recently_viewed_issues_with_order_asc() {
         .build()
         .unwrap();
     let result = issue_api.get_recently_viewed_issues(params).await;
-    assert!(result.is_ok());
-    let issues = result.unwrap();
+    let issues = result.expect("mock request should succeed");
     assert_eq!(issues.len(), 1);
     assert_eq!(issues[0].issue.summary, "Older viewed issue");
 }
@@ -164,8 +167,7 @@ async fn test_get_recently_viewed_issues_with_pagination() {
         .build()
         .unwrap();
     let result = issue_api.get_recently_viewed_issues(params).await;
-    assert!(result.is_ok());
-    let issues = result.unwrap();
+    let issues = result.expect("mock request should succeed");
     assert_eq!(issues.len(), 1);
     assert_eq!(issues[0].issue.issue_key, "PAGE-100".parse().unwrap());
 }
@@ -193,8 +195,7 @@ async fn test_get_recently_viewed_issues_all_params() {
         .build()
         .unwrap();
     let result = issue_api.get_recently_viewed_issues(params).await;
-    assert!(result.is_ok());
-    let issues = result.unwrap();
+    let issues = result.expect("mock request should succeed");
     assert!(issues.is_empty());
 }
 
@@ -253,7 +254,6 @@ async fn test_get_recently_viewed_issues_empty_result() {
         .build()
         .unwrap();
     let result = issue_api.get_recently_viewed_issues(params).await;
-    assert!(result.is_ok());
-    let issues = result.unwrap();
+    let issues = result.expect("mock request should succeed");
     assert_eq!(issues.len(), 0);
 }

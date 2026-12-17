@@ -1,28 +1,28 @@
-#[cfg(feature = "writable")]
 use crate::models::Comment;
 use backlog_api_core::{HttpMethod, IntoRequest};
-use backlog_core::IssueIdOrKey;
-use backlog_core::identifier::CommentId;
+use backlog_api_macros::ToFormParams;
+use backlog_core::{IssueIdOrKey, identifier::CommentId};
 use serde::Serialize;
 
-#[cfg(feature = "writable")]
-use backlog_api_macros::ToFormParams;
-
-#[cfg(feature = "writable")]
+/// Comment after the update.
 pub type UpdateCommentResponse = Comment;
 
-#[cfg(feature = "writable")]
-#[derive(Debug, Clone, ToFormParams)]
+/// Target comment and replacement text.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, ToFormParams)]
 pub struct UpdateCommentParams {
+    /// Issue ID or key used in the request path.
     #[form(skip)]
     pub issue_id_or_key: IssueIdOrKey,
+    /// ID of the comment on this issue.
     #[form(skip)]
     pub comment_id: CommentId,
+    /// Body of the comment.
     pub content: String,
 }
 
-#[cfg(feature = "writable")]
 impl UpdateCommentParams {
+    /// Replaces a specific comment with the supplied text.
+    #[must_use]
     pub fn new(
         issue_id_or_key: impl Into<IssueIdOrKey>,
         comment_id: impl Into<CommentId>,
@@ -36,7 +36,6 @@ impl UpdateCommentParams {
     }
 }
 
-#[cfg(feature = "writable")]
 impl IntoRequest for UpdateCommentParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Patch
