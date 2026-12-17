@@ -362,7 +362,6 @@ dependencies = [
  "backlog-client",
  "backlog-core",
  "chrono",
- "derive_builder",
  "serde",
  "serde_json",
  "tempfile",

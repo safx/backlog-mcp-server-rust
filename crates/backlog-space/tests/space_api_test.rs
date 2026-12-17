@@ -7,7 +7,7 @@ use backlog_space::api::{
     GetLicenceParams, GetSpaceDiskUsageParams, GetSpaceLogoParams, GetSpaceNotificationParams,
     GetSpaceParams,
 };
-use common::*;
+use common::{api_error, setup_space_api};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -35,7 +35,6 @@ async fn test_get_space_success() {
         .await;
 
     let result = space_api.get_space(GetSpaceParams::new()).await;
-    assert!(result.is_ok());
     let space = result.expect("get_space should succeed");
     assert_eq!(space.name, "My Space");
 }
@@ -59,7 +58,6 @@ async fn test_get_space_logo_success() {
         .await;
 
     let result = space_api.get_space_logo(GetSpaceLogoParams::new()).await;
-    assert!(result.is_ok());
     let downloaded_file = result.expect("get_space_logo should succeed");
     assert_eq!(downloaded_file.filename, "logo.png");
     assert_eq!(downloaded_file.content_type, "image/png");
@@ -115,7 +113,6 @@ async fn test_get_space_disk_usage_success() {
     let result = space_api
         .get_space_disk_usage(GetSpaceDiskUsageParams::new())
         .await;
-    assert!(result.is_ok());
     let disk_usage = result.expect("get_space_disk_usage should succeed");
     assert_eq!(disk_usage.capacity, 10737418240);
     assert_eq!(disk_usage.issue, 1073741824);
@@ -143,7 +140,6 @@ async fn test_get_space_notification_success() {
     let result = space_api
         .get_space_notification(GetSpaceNotificationParams::new())
         .await;
-    assert!(result.is_ok());
     let notification = result.expect("get_space_notification should succeed");
     assert_eq!(notification.content, "This is a space notification");
     assert_eq!(
@@ -157,27 +153,16 @@ async fn test_get_space_disk_usage_forbidden() {
     let server = MockServer::start().await;
     let space_api = setup_space_api(&server).await;
 
-    let error_response = serde_json::json!({
-        "errors": [
-            {
-                "message": "Administrator permissions required",
-                "code": 11,
-                "moreInfo": ""
-            }
-        ]
-    });
-
     Mock::given(method("GET"))
         .and(path("/api/v2/space/diskUsage"))
-        .respond_with(ResponseTemplate::new(403).set_body_json(&error_response))
+        .respond_with(api_error(403, 11, "Administrator permissions required"))
         .mount(&server)
         .await;
 
     let result = space_api
         .get_space_disk_usage(GetSpaceDiskUsageParams::new())
         .await;
-    assert!(result.is_err());
-    let err = result.unwrap_err();
+    let err = result.expect_err("the server rejected the request");
     assert!(matches!(
         err,
         backlog_api_core::Error::HttpStatus { status: 403, .. }
@@ -189,27 +174,16 @@ async fn test_get_space_notification_error() {
     let server = MockServer::start().await;
     let space_api = setup_space_api(&server).await;
 
-    let error_response = serde_json::json!({
-        "errors": [
-            {
-                "message": "No permission to access this resource",
-                "code": 3,
-                "moreInfo": ""
-            }
-        ]
-    });
-
     Mock::given(method("GET"))
         .and(path("/api/v2/space/notification"))
-        .respond_with(ResponseTemplate::new(403).set_body_json(&error_response))
+        .respond_with(api_error(403, 3, "No permission to access this resource"))
         .mount(&server)
         .await;
 
     let result = space_api
         .get_space_notification(GetSpaceNotificationParams::new())
         .await;
-    assert!(result.is_err());
-    let err = result.unwrap_err();
+    let err = result.expect_err("the server rejected the request");
     assert!(matches!(
         err,
         backlog_api_core::Error::HttpStatus { status: 403, .. }
@@ -252,7 +226,6 @@ async fn test_get_space_disk_usage_with_negative_values() {
     let result = space_api
         .get_space_disk_usage(GetSpaceDiskUsageParams::new())
         .await;
-    assert!(result.is_ok());
     let disk_usage = result.expect("get_space_disk_usage should handle negative values");
     assert_eq!(disk_usage.issue, -2610477);
     assert_eq!(disk_usage.details[0].issue, -1000000);
@@ -305,7 +278,6 @@ async fn test_get_licence_success() {
         .await;
 
     let result = space_api.get_licence(GetLicenceParams::new()).await;
-    assert!(result.is_ok());
     let licence = result.expect("get_licence should succeed");
     assert!(licence.active);
     assert_eq!(licence.licence_type_id, 1);
@@ -362,7 +334,6 @@ async fn test_get_licence_minimal_response() {
         .await;
 
     let result = space_api.get_licence(GetLicenceParams::new()).await;
-    assert!(result.is_ok());
     let licence = result.expect("get_licence should succeed with minimal response");
     assert!(!licence.active);
     assert_eq!(licence.licence_type_id, 0);
@@ -374,25 +345,14 @@ async fn test_get_licence_unauthorized() {
     let server = MockServer::start().await;
     let space_api = setup_space_api(&server).await;
 
-    let error_response = serde_json::json!({
-        "errors": [
-            {
-                "message": "Authenticate error",
-                "code": 6,
-                "moreInfo": ""
-            }
-        ]
-    });
-
     Mock::given(method("GET"))
         .and(path("/api/v2/space/licence"))
-        .respond_with(ResponseTemplate::new(401).set_body_json(&error_response))
+        .respond_with(api_error(401, 6, "Authenticate error"))
         .mount(&server)
         .await;
 
     let result = space_api.get_licence(GetLicenceParams::new()).await;
-    assert!(result.is_err());
-    let err = result.unwrap_err();
+    let err = result.expect_err("the server rejected the request");
     assert!(matches!(
         err,
         backlog_api_core::Error::HttpStatus { status: 401, .. }
@@ -404,25 +364,14 @@ async fn test_get_space_unauthorized() {
     let server = MockServer::start().await;
     let space_api = setup_space_api(&server).await;
 
-    let error_response = serde_json::json!({
-        "errors": [
-            {
-                "message": "Authenticate error",
-                "code": 6,
-                "moreInfo": ""
-            }
-        ]
-    });
-
     Mock::given(method("GET"))
         .and(path("/api/v2/space"))
-        .respond_with(ResponseTemplate::new(401).set_body_json(&error_response))
+        .respond_with(api_error(401, 6, "Authenticate error"))
         .mount(&server)
         .await;
 
     let result = space_api.get_space(GetSpaceParams::new()).await;
-    assert!(result.is_err());
-    let err = result.unwrap_err();
+    let err = result.expect_err("the server rejected the request");
     assert!(matches!(
         err,
         backlog_api_core::Error::HttpStatus { status: 401, .. }
@@ -434,25 +383,14 @@ async fn test_get_space_internal_server_error() {
     let server = MockServer::start().await;
     let space_api = setup_space_api(&server).await;
 
-    let error_response = serde_json::json!({
-        "errors": [
-            {
-                "message": "Internal server error",
-                "code": 1,
-                "moreInfo": ""
-            }
-        ]
-    });
-
     Mock::given(method("GET"))
         .and(path("/api/v2/space"))
-        .respond_with(ResponseTemplate::new(500).set_body_json(&error_response))
+        .respond_with(api_error(500, 1, "Internal server error"))
         .mount(&server)
         .await;
 
     let result = space_api.get_space(GetSpaceParams::new()).await;
-    assert!(result.is_err());
-    let err = result.unwrap_err();
+    let err = result.expect_err("the server rejected the request");
     assert!(matches!(
         err,
         backlog_api_core::Error::HttpStatus { status: 500, .. }
@@ -464,25 +402,14 @@ async fn test_get_space_logo_not_found() {
     let server = MockServer::start().await;
     let space_api = setup_space_api(&server).await;
 
-    let error_response = serde_json::json!({
-        "errors": [
-            {
-                "message": "No image",
-                "code": 9,
-                "moreInfo": ""
-            }
-        ]
-    });
-
     Mock::given(method("GET"))
         .and(path("/api/v2/space/image"))
-        .respond_with(ResponseTemplate::new(404).set_body_json(&error_response))
+        .respond_with(api_error(404, 9, "No image"))
         .mount(&server)
         .await;
 
     let result = space_api.get_space_logo(GetSpaceLogoParams::new()).await;
-    assert!(result.is_err());
-    let err = result.unwrap_err();
+    let err = result.expect_err("the server rejected the request");
     assert!(matches!(
         err,
         backlog_api_core::Error::HttpStatus { status: 404, .. }

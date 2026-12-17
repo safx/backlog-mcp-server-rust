@@ -1,42 +1,53 @@
-#[cfg(feature = "writable")]
+use super::NOTIFICATION_PATH;
 use crate::models::SpaceNotification;
-#[cfg(feature = "writable")]
 use backlog_api_core::{HttpMethod, IntoRequest};
-#[cfg(feature = "writable")]
-use backlog_api_macros::ToFormParams;
-#[cfg(feature = "writable")]
 use serde::Serialize;
 
-#[cfg(feature = "writable")]
+/// The notification returned after an update.
 pub type UpdateSpaceNotificationResponse = SpaceNotification;
 
-#[cfg(feature = "writable")]
-#[derive(Debug, Clone, ToFormParams)]
+/// Replaces the notification displayed in the space.
+#[derive(Debug, Clone)]
 pub struct UpdateSpaceNotificationParams {
+    /// An empty string clears the notification.
     pub content: String,
 }
 
-#[cfg(feature = "writable")]
 impl UpdateSpaceNotificationParams {
+    /// Sets the complete notification text.
     pub fn new(content: impl Into<String>) -> Self {
         Self {
             content: content.into(),
         }
     }
+
+    fn content_pair(&self) -> (&'static str, &str) {
+        ("content", &self.content)
+    }
+
+    /// Returns the unescaped form pairs as owned strings.
+    pub fn to_form(&self) -> Vec<(String, String)> {
+        let (key, value) = self.content_pair();
+        vec![(key.to_owned(), value.to_owned())]
+    }
 }
 
-#[cfg(feature = "writable")]
+impl From<&UpdateSpaceNotificationParams> for Vec<(String, String)> {
+    fn from(params: &UpdateSpaceNotificationParams) -> Self {
+        params.to_form()
+    }
+}
+
 impl IntoRequest for UpdateSpaceNotificationParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Put
     }
 
     fn path(&self) -> String {
-        "/api/v2/space/notification".to_string()
+        NOTIFICATION_PATH.to_owned()
     }
 
     fn to_form(&self) -> impl Serialize {
-        let params: Vec<(String, String)> = self.into();
-        params
+        vec![self.content_pair()]
     }
 }

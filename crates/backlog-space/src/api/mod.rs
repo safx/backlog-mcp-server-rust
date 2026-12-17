@@ -1,3 +1,7 @@
+//! Request parameters, responses and the optional space client.
+
+const NOTIFICATION_PATH: &str = "/api/v2/space/notification";
+
 pub mod get_licence;
 pub mod get_space;
 pub mod get_space_disk_usage;

@@ -4,17 +4,17 @@ use backlog_core::activity::Activity;
 use backlog_core::identifier::{ActivityId, ActivityTypeId};
 use serde::Serialize;
 
+/// Activities returned in the order supplied by Backlog.
 pub type GetSpaceRecentUpdatesResponse = Vec<Activity>;
 
+/// Filters for the space activity feed. The default sends no query string.
 #[derive(Debug, Clone, Default, ToFormParams)]
 pub struct GetSpaceRecentUpdatesParams {
+    /// Each ID adds an `activityTypeId[]` pair in input order. An empty list omits the filter.
     #[form(array, name = "activityTypeId")]
     pub activity_type_ids: Option<Vec<ActivityTypeId>>,
 
-    #[form(name = "minId")]
     pub min_id: Option<ActivityId>,
-
-    #[form(name = "maxId")]
     pub max_id: Option<ActivityId>,
 
     pub count: Option<u32>,

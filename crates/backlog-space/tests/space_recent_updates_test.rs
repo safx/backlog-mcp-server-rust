@@ -4,7 +4,7 @@ mod common;
 
 use backlog_core::identifier::{ActivityId, ActivityTypeId, Identifier};
 use backlog_space::api::GetSpaceRecentUpdatesParams;
-use common::*;
+use common::{api_error, setup_space_api};
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
     matchers::{method, path, query_param, query_param_is_missing},
@@ -66,7 +66,6 @@ async fn test_get_space_recent_updates_success() {
     let params = GetSpaceRecentUpdatesParams::default();
     let result = space_api.get_space_recent_updates(params).await;
 
-    assert!(result.is_ok());
     let activities = result.expect("get_space_recent_updates should succeed");
     assert_eq!(activities.len(), 1);
 
@@ -101,8 +100,11 @@ async fn test_get_space_recent_updates_with_filters() {
         ..Default::default()
     };
 
-    let result = space_api.get_space_recent_updates(params).await;
-    assert!(result.is_ok());
+    let activities = space_api
+        .get_space_recent_updates(params)
+        .await
+        .expect("the filtered request should match the mock");
+    assert!(activities.is_empty());
 }
 
 #[tokio::test]
@@ -127,8 +129,11 @@ async fn test_get_space_recent_updates_with_pagination() {
         ..Default::default()
     };
 
-    let result = space_api.get_space_recent_updates(params).await;
-    assert!(result.is_ok());
+    let activities = space_api
+        .get_space_recent_updates(params)
+        .await
+        .expect("the filtered request should match the mock");
+    assert!(activities.is_empty());
 }
 
 #[tokio::test]
@@ -168,11 +173,34 @@ async fn test_get_space_recent_updates_unauthorized() {
 
     let params = GetSpaceRecentUpdatesParams::default();
     let result = space_api.get_space_recent_updates(params).await;
-    assert!(result.is_err());
-    let err = result.unwrap_err();
+    let err = result.expect_err("the server rejected the request");
     // Note: This test returns 401 with no body, which becomes UnparseableErrorResponse
     assert!(matches!(
         err,
         backlog_api_core::Error::UnparseableErrorResponse { status: 401, .. }
     ));
+}
+
+#[tokio::test]
+async fn activity_errors_preserve_the_backlog_code_and_message() {
+    let server = MockServer::start().await;
+    let space_api = setup_space_api(&server).await;
+    Mock::given(method("GET"))
+        .and(path("/api/v2/space/activities"))
+        .respond_with(api_error(400, 3, "Invalid parameters"))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let err = space_api
+        .get_space_recent_updates(GetSpaceRecentUpdatesParams::default())
+        .await
+        .expect_err("the server rejected the query");
+    let backlog_api_core::Error::HttpStatus { status, errors, .. } = err else {
+        panic!("expected a structured Backlog error, got {err:?}");
+    };
+    assert_eq!(status, 400);
+    assert_eq!(errors.len(), 1);
+    assert_eq!(errors[0].code, 3);
+    assert_eq!(errors[0].message, "Invalid parameters");
 }

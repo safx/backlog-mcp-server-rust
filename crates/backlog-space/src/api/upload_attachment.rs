@@ -1,33 +1,32 @@
-#[cfg(feature = "writable")]
 use backlog_api_core::IntoUploadRequest;
-#[cfg(feature = "writable")]
+use serde::Deserialize;
 use std::path::PathBuf;
 
-/// Response type for uploading an attachment
+/// Metadata returned by the attachment upload endpoint.
 pub type UploadAttachmentResponse = AttachmentInfo;
 
-#[derive(Debug, Clone, serde::Deserialize)]
+/// Identifies a file uploaded to the space.
+#[derive(Debug, Clone, Deserialize)]
 pub struct AttachmentInfo {
     pub id: u32,
     pub name: String,
+    /// Size in bytes.
     pub size: u64,
 }
 
-/// Parameters for uploading an attachment
-#[cfg(feature = "writable")]
+/// A local file to upload as a multipart attachment.
 #[derive(Debug, Clone)]
 pub struct UploadAttachmentParams {
     pub file_path: PathBuf,
 }
 
-#[cfg(feature = "writable")]
 impl UploadAttachmentParams {
+    /// Stores the path until the client reads the file for upload.
     pub fn new(file_path: PathBuf) -> Self {
         Self { file_path }
     }
 }
 
-#[cfg(feature = "writable")]
 impl IntoUploadRequest for UploadAttachmentParams {
     fn path(&self) -> String {
         "/api/v2/space/attachment".to_string()

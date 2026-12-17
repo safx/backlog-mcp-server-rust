@@ -1,19 +1,14 @@
-#![cfg(feature = "client")]
+#![cfg(all(feature = "client", feature = "writable"))]
 
-#[cfg(feature = "writable")]
+mod common;
+
 mod writable_tests {
-    use backlog_client::test_utils::setup_client;
-    use backlog_space::api::{SpaceApi, UpdateSpaceNotificationParams, UploadAttachmentParams};
+    use super::common::{api_error, setup_space_api};
+    use backlog_space::api::{UpdateSpaceNotificationParams, UploadAttachmentParams};
     use std::fs;
-    use std::path::PathBuf;
     use tempfile::NamedTempFile;
     use wiremock::matchers::{body_string, header, method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
-
-    async fn setup_space_api(mock_server: &MockServer) -> SpaceApi {
-        let client = setup_client(mock_server).await;
-        SpaceApi::new(client)
-    }
 
     #[tokio::test]
     async fn test_upload_attachment_success() {
@@ -40,7 +35,6 @@ mod writable_tests {
         let params = UploadAttachmentParams::new(file_path);
         let result = space_api.upload_attachment(params).await;
 
-        assert!(result.is_ok());
         let attachment = result.expect("upload_attachment should succeed");
         assert_eq!(attachment.id, 456);
         assert_eq!(attachment.name, "test_attachment.bin");
@@ -89,13 +83,20 @@ mod writable_tests {
         let server = MockServer::start().await;
         let space_api = setup_space_api(&server).await;
 
-        let non_existent_file = PathBuf::from("/tmp/non_existent_attachment.txt");
-        let params = UploadAttachmentParams::new(non_existent_file);
-
-        let result = space_api.upload_attachment(params).await;
-        assert!(result.is_err());
-        let err = result.unwrap_err();
-        assert!(matches!(err, backlog_api_core::Error::FileRead { .. }));
+        let dir = tempfile::tempdir().expect("create an isolated directory");
+        let missing = dir.path().join("missing.txt");
+        let err = space_api
+            .upload_attachment(UploadAttachmentParams::new(missing.clone()))
+            .await
+            .expect_err("a missing file should fail before sending the request");
+        assert!(
+            matches!(err, backlog_api_core::Error::FileRead { path, .. } if path == missing.to_string_lossy())
+        );
+        let requests = server
+            .received_requests()
+            .await
+            .expect("request recording should be enabled");
+        assert!(requests.is_empty());
     }
 
     #[tokio::test]
@@ -108,27 +109,16 @@ mod writable_tests {
         let test_content = b"large file content";
         fs::write(temp_file.path(), test_content).expect("Failed to write to temp file");
 
-        let error_response = serde_json::json!({
-            "errors": [
-                {
-                    "message": "File size too large",
-                    "code": 2,
-                    "moreInfo": ""
-                }
-            ]
-        });
-
         Mock::given(method("POST"))
             .and(path("/api/v2/space/attachment"))
-            .respond_with(ResponseTemplate::new(413).set_body_json(&error_response))
+            .respond_with(api_error(413, 2, "File size too large"))
             .mount(&server)
             .await;
 
         let params = UploadAttachmentParams::new(temp_file.path().to_path_buf());
         let result = space_api.upload_attachment(params).await;
 
-        assert!(result.is_err());
-        let err = result.unwrap_err();
+        let err = result.expect_err("the server rejected the request");
         assert!(matches!(
             err,
             backlog_api_core::Error::HttpStatus { status: 413, .. }
@@ -145,27 +135,16 @@ mod writable_tests {
         let test_content = b"test content";
         fs::write(temp_file.path(), test_content).expect("Failed to write to temp file");
 
-        let error_response = serde_json::json!({
-            "errors": [
-                {
-                    "message": "Unauthorized access",
-                    "code": 1,
-                    "moreInfo": ""
-                }
-            ]
-        });
-
         Mock::given(method("POST"))
             .and(path("/api/v2/space/attachment"))
-            .respond_with(ResponseTemplate::new(401).set_body_json(&error_response))
+            .respond_with(api_error(401, 1, "Unauthorized access"))
             .mount(&server)
             .await;
 
         let params = UploadAttachmentParams::new(temp_file.path().to_path_buf());
         let result = space_api.upload_attachment(params).await;
 
-        assert!(result.is_err());
-        let err = result.unwrap_err();
+        let err = result.expect_err("the server rejected the request");
         assert!(matches!(
             err,
             backlog_api_core::Error::HttpStatus { status: 401, .. }
@@ -194,7 +173,6 @@ mod writable_tests {
         let params = UpdateSpaceNotificationParams::new("Updated space notification content");
         let result = space_api.update_space_notification(params).await;
 
-        assert!(result.is_ok());
         let notification = result.expect("update_space_notification should succeed");
         assert_eq!(notification.content, "Updated space notification content");
         assert_eq!(
@@ -225,7 +203,6 @@ mod writable_tests {
         let params = UpdateSpaceNotificationParams::new("");
         let result = space_api.update_space_notification(params).await;
 
-        assert!(result.is_ok());
         let notification =
             result.expect("update_space_notification should succeed with empty content");
         assert_eq!(notification.content, "");
@@ -261,27 +238,16 @@ mod writable_tests {
         let server = MockServer::start().await;
         let space_api = setup_space_api(&server).await;
 
-        let error_response = serde_json::json!({
-            "errors": [
-                {
-                    "message": "Unauthorized: Admin access required",
-                    "code": 6,
-                    "moreInfo": ""
-                }
-            ]
-        });
-
         Mock::given(method("PUT"))
             .and(path("/api/v2/space/notification"))
-            .respond_with(ResponseTemplate::new(401).set_body_json(&error_response))
+            .respond_with(api_error(401, 6, "Unauthorized: Admin access required"))
             .mount(&server)
             .await;
 
         let params = UpdateSpaceNotificationParams::new("New notification");
         let result = space_api.update_space_notification(params).await;
 
-        assert!(result.is_err());
-        let err = result.unwrap_err();
+        let err = result.expect_err("the server rejected the request");
         assert!(matches!(
             err,
             backlog_api_core::Error::HttpStatus { status: 401, .. }
@@ -293,27 +259,16 @@ mod writable_tests {
         let server = MockServer::start().await;
         let space_api = setup_space_api(&server).await;
 
-        let error_response = serde_json::json!({
-            "errors": [
-                {
-                    "message": "Invalid parameters",
-                    "code": 3,
-                    "moreInfo": ""
-                }
-            ]
-        });
-
         Mock::given(method("PUT"))
             .and(path("/api/v2/space/notification"))
-            .respond_with(ResponseTemplate::new(400).set_body_json(&error_response))
+            .respond_with(api_error(400, 3, "Invalid parameters"))
             .mount(&server)
             .await;
 
         let params = UpdateSpaceNotificationParams::new("Invalid notification");
         let result = space_api.update_space_notification(params).await;
 
-        assert!(result.is_err());
-        let err = result.unwrap_err();
+        let err = result.expect_err("the server rejected the request");
         assert!(matches!(
             err,
             backlog_api_core::Error::HttpStatus { status: 400, .. }

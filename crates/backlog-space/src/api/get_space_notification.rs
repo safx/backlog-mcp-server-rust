@@ -1,3 +1,4 @@
+use super::NOTIFICATION_PATH;
 use crate::models::SpaceNotification;
 use backlog_api_core::IntoRequest;
 use serde::Serialize;
@@ -20,7 +21,7 @@ impl GetSpaceNotificationParams {
 
 impl IntoRequest for GetSpaceNotificationParams {
     fn path(&self) -> String {
-        "/api/v2/space/notification".to_string()
+        NOTIFICATION_PATH.to_owned()
     }
 
     fn to_query(&self) -> impl Serialize {
