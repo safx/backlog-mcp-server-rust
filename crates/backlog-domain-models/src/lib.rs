@@ -1,4 +1,5 @@
 pub mod category;
+mod color;
 pub mod comment;
 pub mod custom_field;
 pub mod error;

@@ -2,7 +2,7 @@ use backlog_core::{
     Date,
     identifier::{CustomFieldId, IssueTypeId, ProjectId},
 };
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, de};
 use serde_json::Value;
 
 #[cfg(feature = "schemars")]
@@ -39,13 +39,13 @@ pub enum CustomFieldSettings {
 // Custom Field Type IDs (Backlog API)
 // 1: Text, 2: TextArea, 3: Numeric, 4: Date
 // 5: SingleList, 6: MultipleList, 7: Checkbox, 8: Radio
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 #[serde(tag = "typeId")]
 enum RawTaggedCustomFieldType {
     #[serde(rename = "1")]
-    Text(RawTextFieldType),
+    Text(RawCustomFieldBase),
     #[serde(rename = "2")]
-    TextArea(RawTextAreaFieldType),
+    TextArea(RawCustomFieldBase),
     #[serde(rename = "3")]
     Numeric(RawNumericFieldType),
     #[serde(rename = "4")]
@@ -61,7 +61,7 @@ enum RawTaggedCustomFieldType {
 }
 
 /// Common fields shared across all custom field types
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RawCustomFieldBase {
     id: CustomFieldId,
@@ -90,20 +90,19 @@ impl RawCustomFieldBase {
 
 /// Deserialize an optional field from a borrowed JSON value.
 ///
-/// Missing and `null` become `None`; a value of the wrong type is an error naming `field`.
+/// Missing and `null` become `None`. Errors name the invalid field.
 fn optional_field<'a, T, E>(value: Option<&'a Value>, field: &str) -> Result<Option<T>, E>
 where
     T: Deserialize<'a>,
-    E: serde::de::Error,
+    E: de::Error,
 {
-    value
-        .map(Option::<T>::deserialize)
-        .transpose()
-        .map(Option::flatten)
-        .map_err(|e| E::custom(format!("invalid {field}: {e}")))
+    let Some(value) = value else {
+        return Ok(None);
+    };
+    Option::<T>::deserialize(value).map_err(|e| E::custom(format!("invalid {field}: {e}")))
 }
 
-fn numeric_settings<E: serde::de::Error>(
+fn numeric_settings<E: de::Error>(
     min: Option<&Value>,
     max: Option<&Value>,
     initial_value: Option<f64>,
@@ -117,7 +116,7 @@ fn numeric_settings<E: serde::de::Error>(
     })
 }
 
-fn date_settings<E: serde::de::Error>(
+fn date_settings<E: de::Error>(
     min: Option<&Value>,
     max: Option<&Value>,
     initial_value_type: Option<InitialDate>,
@@ -144,7 +143,7 @@ type InitialDateParts = (Option<InitialDate>, Option<i32>, Option<Date>);
 /// `DateValueSetting`). The flat `initialValueType` / `initialShift` plus a date-string
 /// `initialDate` is still accepted. When the object is present, all three values come
 /// from it and the top-level mode and shift are not used as fallbacks.
-fn normalize_initial_date<E: serde::de::Error>(
+fn normalize_initial_date<E: de::Error>(
     initial_value_type: Option<InitialDate>,
     initial_shift: Option<i32>,
     initial_date: Option<&Value>,
@@ -164,21 +163,7 @@ fn normalize_initial_date<E: serde::de::Error>(
     ))
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct RawTextFieldType {
-    #[serde(flatten)]
-    base: RawCustomFieldBase,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct RawTextAreaFieldType {
-    #[serde(flatten)]
-    base: RawCustomFieldBase,
-}
-
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RawNumericFieldType {
     #[serde(flatten)]
@@ -189,7 +174,7 @@ struct RawNumericFieldType {
     unit: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RawDateFieldType {
     #[serde(flatten)]
@@ -201,106 +186,34 @@ struct RawDateFieldType {
     initial_date: Option<Value>,
 }
 
-impl RawDateFieldType {
-    fn into_date_settings<'de, D>(self) -> Result<(RawCustomFieldBase, DateSettings), D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        let settings = date_settings::<D::Error>(
-            self.min.as_ref(),
-            self.max.as_ref(),
-            self.initial_value_type,
-            self.initial_shift,
-            self.initial_date.as_ref(),
-        )?;
-        Ok((self.base, settings))
-    }
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Deserialize)]
 struct RawListFieldType {
     #[serde(flatten)]
     base: RawCustomFieldBase,
-    items: Vec<ListItem>,
-    #[serde(default)]
-    allow_add_item: Option<bool>,
-    #[serde(default)]
-    allow_input: Option<bool>,
+    #[serde(flatten)]
+    settings: ListSettings,
 }
 
-impl RawListFieldType {
-    fn into_list_settings(self) -> (RawCustomFieldBase, ListSettings) {
-        (
-            self.base,
-            ListSettings {
-                items: self.items,
-                allow_input: self.allow_input,
-                allow_add_item: self.allow_add_item,
-            },
-        )
-    }
-}
-
-#[derive(Debug, Deserialize)]
+// Integer type IDs accept omitted or null items and validate all supplied
+// settings. String type IDs only decode the fields for the selected variant.
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RawUntaggedCustomFieldType {
-    id: CustomFieldId,
-    project_id: ProjectId,
-    #[serde(rename = "typeId")]
+    #[serde(flatten)]
+    base: RawCustomFieldBase,
     type_id: i32,
-    name: String,
-    description: String,
-    required: bool,
-    applicable_issue_types: Option<Vec<IssueTypeId>>,
-    #[serde(default)]
-    #[allow(dead_code)]
-    use_issue_type: Option<bool>,
-    display_order: i64,
-    // Optional fields for different types
-    #[serde(default)]
-    min: Option<serde_json::Value>,
-    #[serde(default)]
-    max: Option<serde_json::Value>,
-    #[serde(default)]
+    #[serde(rename = "useIssueType")]
+    _use_issue_type: Option<bool>,
+    min: Option<Value>,
+    max: Option<Value>,
     initial_value: Option<f64>,
-    #[serde(default)]
     unit: Option<String>,
-    #[serde(default)]
     initial_value_type: Option<InitialDate>,
-    #[serde(default)]
     initial_shift: Option<i32>,
-    #[serde(default)]
-    initial_date: Option<serde_json::Value>,
-    #[serde(default)]
+    initial_date: Option<Value>,
     items: Option<Vec<ListItem>>,
-    #[serde(default)]
     allow_add_item: Option<bool>,
-    #[serde(default)]
     allow_input: Option<bool>,
-}
-
-impl RawUntaggedCustomFieldType {
-    fn to_list_settings(&self) -> ListSettings {
-        ListSettings {
-            items: self.items.clone().unwrap_or_default(),
-            allow_input: self.allow_input,
-            allow_add_item: self.allow_add_item,
-        }
-    }
-
-    fn to_date_settings<'de, D>(&self) -> Result<DateSettings, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        date_settings::<D::Error>(
-            self.min.as_ref(),
-            self.max.as_ref(),
-            self.initial_value_type,
-            self.initial_shift,
-            self.initial_date.as_ref(),
-        )
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -393,12 +306,12 @@ impl<'de> Deserialize<'de> for InitialDate {
 
         match InitialDateHelper::deserialize(deserializer)? {
             InitialDateHelper::Integer(i) => InitialDate::from_api_value(i)
-                .ok_or_else(|| serde::de::Error::custom(format!("Unknown InitialDate value: {i}"))),
+                .ok_or_else(|| de::Error::custom(format!("Unknown InitialDate value: {i}"))),
             InitialDateHelper::String(s) => match s.as_str() {
                 "today" => Ok(InitialDate::Today),
                 "shifted" => Ok(InitialDate::Shifted),
                 "specified" => Ok(InitialDate::Specified),
-                _ => Err(serde::de::Error::custom(format!(
+                _ => Err(de::Error::custom(format!(
                     "Unknown InitialDate string: {s}"
                 ))),
             },
@@ -411,114 +324,88 @@ impl<'de> Deserialize<'de> for CustomFieldType {
     where
         D: Deserializer<'de>,
     {
-        // Try to deserialize as untagged first
-        #[derive(Deserialize)]
-        struct Peek {
-            #[serde(rename = "typeId")]
-            type_id: Option<i32>,
-        }
-
-        // First, deserialize to a JSON Value to inspect the structure
-        let value = serde_json::Value::deserialize(deserializer)?;
-
-        // Check if it has a typeId field at the root level
-        if let Ok(peek) = serde_json::from_value::<Peek>(value.clone())
-            && peek.type_id.is_some()
+        let value = Value::deserialize(deserializer)?;
+        // Only integer IDs in the API's i32 range use the untagged representation.
+        if value
+            .get("typeId")
+            .and_then(Value::as_i64)
+            .is_some_and(|id| i32::try_from(id).is_ok())
         {
-            // This is an untagged format (API response)
-            let untagged: RawUntaggedCustomFieldType =
-                serde_json::from_value(value).map_err(serde::de::Error::custom)?;
-            return CustomFieldType::from_untagged::<D>(untagged);
+            let raw = serde_json::from_value(value).map_err(de::Error::custom)?;
+            Self::from_untagged(raw)
+        } else {
+            let raw = serde_json::from_value(value).map_err(de::Error::custom)?;
+            Self::from_tagged(raw)
         }
-
-        // Otherwise, try the tagged format (string typeId). Anything with an integer
-        // typeId returned above, so an untagged fallback here could never succeed.
-        let tagged: RawTaggedCustomFieldType =
-            serde_json::from_value(value).map_err(serde::de::Error::custom)?;
-        CustomFieldType::from_tagged::<D>(tagged)
     }
 }
 
 impl CustomFieldType {
-    fn from_tagged<'de, D>(tagged: RawTaggedCustomFieldType) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
+    fn from_tagged<E: de::Error>(tagged: RawTaggedCustomFieldType) -> Result<Self, E> {
+        use CustomFieldSettings as Settings;
+        use RawTaggedCustomFieldType as Raw;
+
         let (base, settings) = match tagged {
-            RawTaggedCustomFieldType::Text(raw) => (raw.base, CustomFieldSettings::Text),
-            RawTaggedCustomFieldType::TextArea(raw) => (raw.base, CustomFieldSettings::TextArea),
-            RawTaggedCustomFieldType::Numeric(raw) => {
-                let settings = numeric_settings::<D::Error>(
+            Raw::Text(base) => (base, Settings::Text),
+            Raw::TextArea(base) => (base, Settings::TextArea),
+            Raw::Numeric(raw) => {
+                let settings = numeric_settings(
                     raw.min.as_ref(),
                     raw.max.as_ref(),
                     raw.initial_value,
                     raw.unit,
                 )?;
-                (raw.base, CustomFieldSettings::Numeric(settings))
+                (raw.base, Settings::Numeric(settings))
             }
-            RawTaggedCustomFieldType::Date(raw) => {
-                let (base, settings) = raw.into_date_settings::<D>()?;
-                (base, CustomFieldSettings::Date(settings))
+            Raw::Date(raw) => {
+                let settings = date_settings(
+                    raw.min.as_ref(),
+                    raw.max.as_ref(),
+                    raw.initial_value_type,
+                    raw.initial_shift,
+                    raw.initial_date.as_ref(),
+                )?;
+                (raw.base, Settings::Date(settings))
             }
-            RawTaggedCustomFieldType::SingleList(raw) => {
-                let (base, settings) = raw.into_list_settings();
-                (base, CustomFieldSettings::SingleList(settings))
-            }
-            RawTaggedCustomFieldType::MultipleList(raw) => {
-                let (base, settings) = raw.into_list_settings();
-                (base, CustomFieldSettings::MultipleList(settings))
-            }
-            RawTaggedCustomFieldType::Checkbox(raw) => {
-                let (base, settings) = raw.into_list_settings();
-                (base, CustomFieldSettings::Checkbox(settings))
-            }
-            RawTaggedCustomFieldType::Radio(raw) => {
-                let (base, settings) = raw.into_list_settings();
-                (base, CustomFieldSettings::Radio(settings))
-            }
+            Raw::SingleList(raw) => (raw.base, Settings::SingleList(raw.settings)),
+            Raw::MultipleList(raw) => (raw.base, Settings::MultipleList(raw.settings)),
+            Raw::Checkbox(raw) => (raw.base, Settings::Checkbox(raw.settings)),
+            Raw::Radio(raw) => (raw.base, Settings::Radio(raw.settings)),
         };
-
         Ok(base.into_custom_field(settings))
     }
-}
 
-impl CustomFieldType {
-    fn from_untagged<'de, D>(untagged: RawUntaggedCustomFieldType) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        let settings = match untagged.type_id {
-            1 => CustomFieldSettings::Text,
-            2 => CustomFieldSettings::TextArea,
-            3 => CustomFieldSettings::Numeric(numeric_settings::<D::Error>(
-                untagged.min.as_ref(),
-                untagged.max.as_ref(),
-                untagged.initial_value,
-                untagged.unit.clone(),
-            )?),
-            4 => CustomFieldSettings::Date(untagged.to_date_settings::<D>()?),
-            5 => CustomFieldSettings::SingleList(untagged.to_list_settings()),
-            6 => CustomFieldSettings::MultipleList(untagged.to_list_settings()),
-            7 => CustomFieldSettings::Checkbox(untagged.to_list_settings()),
-            8 => CustomFieldSettings::Radio(untagged.to_list_settings()),
-            _ => {
-                return Err(serde::de::Error::custom(format!(
-                    "Unknown typeId: {}",
-                    untagged.type_id
-                )));
-            }
+    fn from_untagged<E: de::Error>(raw: RawUntaggedCustomFieldType) -> Result<Self, E> {
+        use CustomFieldSettings as Settings;
+
+        let list = || ListSettings {
+            items: raw.items.unwrap_or_default(),
+            allow_input: raw.allow_input,
+            allow_add_item: raw.allow_add_item,
         };
-
-        Ok(CustomFieldType {
-            id: untagged.id,
-            project_id: untagged.project_id,
-            name: untagged.name,
-            description: untagged.description,
-            required: untagged.required,
-            applicable_issue_types: untagged.applicable_issue_types,
-            display_order: untagged.display_order,
-            settings,
-        })
+        let settings = match raw.type_id {
+            1 => Settings::Text,
+            2 => Settings::TextArea,
+            3 => Settings::Numeric(numeric_settings(
+                raw.min.as_ref(),
+                raw.max.as_ref(),
+                raw.initial_value,
+                raw.unit,
+            )?),
+            4 => Settings::Date(date_settings(
+                raw.min.as_ref(),
+                raw.max.as_ref(),
+                raw.initial_value_type,
+                raw.initial_shift,
+                raw.initial_date.as_ref(),
+            )?),
+            5 => Settings::SingleList(list()),
+            6 => Settings::MultipleList(list()),
+            7 => Settings::Checkbox(list()),
+            8 => Settings::Radio(list()),
+            id => return Err(E::custom(format!("Unknown typeId: {id}"))),
+        };
+        Ok(raw.base.into_custom_field(settings))
     }
 }
 
@@ -605,21 +492,13 @@ mod tests {
 
     #[test]
     fn test_custom_field_settings_enum() {
-        let text_settings = CustomFieldSettings::Text;
-        assert!(matches!(text_settings, CustomFieldSettings::Text));
-
-        let numeric_settings = CustomFieldSettings::Numeric(NumericSettings {
-            min: Some(0.0),
-            max: None,
-            initial_value: None,
-            unit: None,
-        });
-
-        if let CustomFieldSettings::Numeric(settings) = numeric_settings {
-            assert_eq!(settings.min, Some(0.0));
-        } else {
-            panic!("Expected Numeric settings");
-        }
+        let text = parse_settings(1, json!({}));
+        assert_eq!(serde_json::to_value(text).expect("text settings"), "Text");
+        let numeric = parse_settings(3, json!({"min": 0.0}));
+        assert_eq!(
+            serde_json::to_value(numeric).expect("numeric settings"),
+            json!({"Numeric": {"min": 0.0}})
+        );
     }
 
     // ============================================
@@ -727,6 +606,71 @@ mod tests {
 
     fn date(s: &str) -> Option<Date> {
         Some(s.parse().expect("valid date"))
+    }
+
+    #[test]
+    fn both_type_id_forms_preserve_text_and_list_settings() {
+        assert_eq!(parse_settings(1, json!({})), CustomFieldSettings::Text);
+        assert_eq!(parse_settings(2, json!({})), CustomFieldSettings::TextArea);
+        let extra = json!({
+            "items": [
+                {"id": 42, "name": "First", "displayOrder": 2},
+                {"id": 10, "name": "Second", "displayOrder": 1}
+            ],
+            "allowInput": false,
+            "allowAddItem": true
+        });
+
+        for (id, variant) in [
+            (5, "SingleList"),
+            (6, "MultipleList"),
+            (7, "Checkbox"),
+            (8, "Radio"),
+        ] {
+            let settings = parse_settings(id, extra.clone());
+            assert_eq!(
+                serde_json::to_value(settings).expect("serialize settings"),
+                json!({(variant): extra})
+            );
+        }
+    }
+
+    #[test]
+    fn only_numeric_type_ids_allow_missing_or_null_list_items() {
+        for extra in [json!({}), json!({"items": null})] {
+            let [integer, string] = parse_both_type_id_forms(5, &extra);
+            let field = integer.expect("numeric typeId defaults to an empty list");
+            let CustomFieldSettings::SingleList(settings) = field.settings else {
+                panic!("expected a single list");
+            };
+            assert!(settings.items.is_empty());
+            assert!(string.is_err(), "string typeId requires an items array");
+        }
+    }
+
+    #[test]
+    fn numeric_type_ids_validate_unused_settings() {
+        for extra in [
+            json!({"useIssueType": 1}),
+            json!({"items": false}),
+            json!({"unit": 1}),
+        ] {
+            let [integer, string] = parse_both_type_id_forms(1, &extra);
+            assert!(integer.is_err(), "expected validation of {extra}");
+            assert_eq!(
+                string.expect("text ignores unrelated settings").settings,
+                CustomFieldSettings::Text
+            );
+        }
+    }
+
+    #[test]
+    fn numeric_settings_keep_units_and_omit_nulls() {
+        let settings = parse_settings(3, json!({"initialValue": 0, "unit": "kg", "min": null}));
+        assert_eq!(
+            serde_json::to_value(settings).expect("serialize settings"),
+            json!({"Numeric": {"initialValue": 0.0, "unit": "kg"}})
+        );
     }
 
     #[test]
