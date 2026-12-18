@@ -186,7 +186,6 @@ dependencies = [
  "backlog-core",
  "bytes",
  "derive_builder",
- "form_urlencoded",
  "http",
  "reqwest",
  "serde",

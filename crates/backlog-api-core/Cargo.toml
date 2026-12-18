@@ -18,6 +18,5 @@ serde_json = { workspace = true }
 url = { workspace = true }
 backlog-core = { path = "../backlog-core" }
 derive_builder = { workspace = true }
-bytes = { workspace = true } # Added bytes
+bytes = { workspace = true }
 serde_urlencoded = { workspace = true }
-form_urlencoded = { workspace = true }

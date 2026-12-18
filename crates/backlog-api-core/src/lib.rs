@@ -6,7 +6,7 @@ mod response;
 
 pub use api_rate_limit::ApiRateLimit;
 pub use bytes;
-pub use error::{BacklogApiErrorEntry, BacklogApiErrorResponse, Error, Result}; // Re-export bytes crate
+pub use error::{BacklogApiErrorEntry, BacklogApiErrorResponse, Error, Result};
 pub use http;
 pub use http_method::HttpMethod;
 pub use request::{

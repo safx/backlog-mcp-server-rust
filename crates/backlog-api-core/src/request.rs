@@ -2,7 +2,7 @@ use crate::{Error, HttpMethod, Result};
 #[cfg(feature = "reqwest")]
 use reqwest::Client as ReqwestClient;
 use serde::Serialize;
-use std::path::PathBuf;
+use std::{borrow::Cow, path::PathBuf};
 use url::Url;
 
 /// Header that carries the API key (<https://developer.nulab.com/ja/docs/backlog/auth/>).
@@ -10,23 +10,12 @@ pub const API_KEY_HEADER: &str = "backlog-api-key";
 
 /// Joins an API path onto the base URL.
 ///
-/// `Url::join` resolves `.` and `..` segments, including `%2e` spellings, segments separated
-/// by `\`, and segments split by tab or newline characters (which the URL parser removes). A
-/// path built from caller input could therefore reach a different resource than the one its
-/// parts were checked against, so such paths are refused rather than normalized.
+/// # Errors
+///
+/// Returns [`Error::UrlConstruction`] for `.` and `..` segments that `Url::join`
+/// would resolve to a different path, or [`Error::Url`] if joining fails.
 pub fn join_api_path(base_url: &Url, path: &str) -> Result<Url> {
-    // Apply the URL parser's input cleanup first, so the segments checked are the ones it sees.
-    let parsed_form: String = path
-        .trim_matches(|c: char| c <= ' ')
-        .chars()
-        .filter(|c| !matches!(c, '\t' | '\n' | '\r'))
-        .collect();
-    let path_part = parsed_form.split(['?', '#']).next().unwrap_or_default();
-    let has_dot_segment = path_part.split(['/', '\\']).any(|segment| {
-        let segment = segment.to_ascii_lowercase().replace("%2e", ".");
-        segment == "." || segment == ".."
-    });
-    if has_dot_segment {
+    if has_dot_segment(path) {
         return Err(Error::UrlConstruction(format!(
             "path must not contain '.' or '..' segments: {path}"
         )));
@@ -34,11 +23,33 @@ pub fn join_api_path(base_url: &Url, path: &str) -> Result<Url> {
     Ok(base_url.join(path)?)
 }
 
+fn has_dot_segment(path: &str) -> bool {
+    const IGNORED: [char; 3] = ['\t', '\n', '\r'];
+
+    // Match the URL parser's input cleanup, but always join the original path.
+    // Trim the whole input before separating the query and fragment.
+    let input = path.trim_matches(|c: char| c <= ' ');
+    let path = input.split_once(['?', '#']).map_or(input, |(path, _)| path);
+    let path = if path.contains(IGNORED) {
+        Cow::Owned(path.replace(IGNORED, ""))
+    } else {
+        Cow::Borrowed(path)
+    };
+
+    // For HTTP URLs the parser treats backslashes as path separators too.
+    path.split(['/', '\\']).any(|segment| {
+        matches!(segment, "." | "..")
+            || segment.eq_ignore_ascii_case("%2e")
+            || segment.eq_ignore_ascii_case(".%2e")
+            || segment.eq_ignore_ascii_case("%2e.")
+            || segment.eq_ignore_ascii_case("%2e%2e")
+    })
+}
+
 /// A request with its parameters already encoded.
 ///
-/// [`IntoRequest::to_http_request`] and [`IntoRequest::into_request`] both convert this one value,
-/// so a request sent through another HTTP client carries the same URL, headers and body as one
-/// sent through reqwest.
+/// Both HTTP backends use the same URL, headers and body.
+/// A missing body is distinct from an explicitly empty form in `reqwest`.
 struct EncodedRequest {
     method: http::Method,
     url: Url,
@@ -70,13 +81,12 @@ impl EncodedRequest {
 /// Appends `query` to `url` the way reqwest's `RequestBuilder::query` does, including dropping
 /// the `?` when the query is empty.
 fn append_query(url: &mut Url, query: &impl Serialize) -> Result<()> {
-    let serialized = {
+    {
         let mut pairs = url.query_pairs_mut();
         query
             .serialize(serde_urlencoded::Serializer::new(&mut pairs))
-            .map(|_| ())
-    };
-    serialized.map_err(|error| Error::SerializationError(error.to_string()))?;
+            .map_err(|error| Error::SerializationError(error.to_string()))?;
+    }
     if url.query() == Some("") {
         url.set_query(None);
     }
@@ -127,14 +137,9 @@ fn encode_download_request<P: IntoDownloadRequest + ?Sized>(
     })
 }
 
-/// A trait for converting request parameters into a complete HTTP request.
-///
-/// This trait provides a unified interface for converting parameter types
-/// into ready-to-execute requests, including URL path construction,
-/// HTTP method selection, and body serialization.
-///
+/// Builds a Backlog API request with a query for GET or a form body for other methods.
 pub trait IntoRequest {
-    /// Returns the HTTP method for this request.
+    /// Returns the HTTP method. The default is GET.
     fn method(&self) -> HttpMethod {
         HttpMethod::Get
     }
@@ -142,43 +147,46 @@ pub trait IntoRequest {
     /// Returns the URL path for this request.
     fn path(&self) -> String;
 
-    /// Returns query parameters for GET/DELETE requests.
+    /// Returns the query parameters to append to GET requests.
     fn to_query(&self) -> impl Serialize {
         &()
     }
 
-    /// Returns form data for POST/PATCH requests.
+    /// Returns the form body for POST, PUT, PATCH and DELETE requests.
     fn to_form(&self) -> impl Serialize {
         &()
     }
 
-    /// Checks the parameters before the request is built. [`IntoRequest::to_http_request`] and
-    /// `into_request` both call it, so neither path sends a request it rejects.
+    /// Checks the parameters before either request builder constructs the URL.
+    ///
+    /// # Errors
+    ///
+    /// Implementations can reject invalid parameters. The default accepts all values.
     fn validate_request(&self) -> Result<()> {
         Ok(())
     }
 
-    /// Converts the parameter into an `http::Request`, for sending with an HTTP client other
-    /// than reqwest. Parse the response with [`crate::parse_response`], or with
-    /// [`crate::parse_no_content_response`] for an API that answers 204 No Content.
+    /// Builds an [`http::Request`] against `base_url`. Parse the response with
+    /// [`crate::parse_response`] or [`crate::parse_no_content_response`].
     ///
-    /// The request carries no credentials: add the API key as the [`API_KEY_HEADER`] header or an
-    /// OAuth token as `Authorization: Bearer <token>`, and do not follow a redirect to another
-    /// origin with it, since the header would go along.
+    /// This method does not attach credentials. Set [`API_KEY_HEADER`] for an API key
+    /// or `Authorization: Bearer <token>` for OAuth. Never forward credentials
+    /// when following a redirect to another origin.
     ///
-    /// # Arguments
-    /// * `base_url` - The base URL for the API (e.g., `https://example.backlog.jp`)
+    /// # Errors
+    ///
+    /// Returns an error if validation, URL construction, parameter serialization
+    /// or request building fails.
     fn to_http_request(&self, base_url: &Url) -> Result<http::Request<Vec<u8>>> {
         encode_request(self, base_url)?.into_http_request()
     }
 
-    /// Converts the parameter into a complete HTTP request.
+    /// Builds a [`reqwest::Request`] using the same encoding as [`Self::to_http_request`].
     ///
-    /// # Arguments
-    /// * `client` - The reqwest client to use for building the request
-    /// * `base_url` - The base URL for the API (e.g., "https://example.backlog.jp")
+    /// # Errors
     ///
-    /// Returns a ready-to-execute reqwest::Request object.
+    /// Returns an error if validation, URL construction, parameter serialization
+    /// or request building fails.
     #[cfg(feature = "reqwest")]
     fn into_request(self, client: &ReqwestClient, base_url: &Url) -> Result<reqwest::Request>
     where
@@ -188,35 +196,30 @@ pub trait IntoRequest {
     }
 }
 
-/// A trait for converting request parameters into a download request.
-///
-/// Similar to IntoRequest but specifically designed for file download operations
-/// that return binary data instead of JSON.
+/// Builds a GET request for a binary download.
 pub trait IntoDownloadRequest {
     /// Returns the URL path for this download request.
     fn path(&self) -> String;
 
-    /// Converts the parameter into an `http::Request` GET for downloading, for sending with an
-    /// HTTP client other than reqwest. Parse the response with [`crate::parse_download_response`].
+    /// Builds an [`http::Request`] against `base_url`. Parse the response with
+    /// [`crate::parse_download_response`].
     ///
-    /// The request carries no credentials: add the API key as the [`API_KEY_HEADER`] header or an
-    /// OAuth token as `Authorization: Bearer <token>`, and follow a redirect to another origin
-    /// (user and team icons redirect to Nulab's account service) with a new request that carries
-    /// none.
+    /// Attach credentials as described in [`IntoRequest::to_http_request`].
+    /// For redirects to another origin, such as user and team icon downloads,
+    /// create a new request without credentials.
     ///
-    /// # Arguments
-    /// * `base_url` - The base URL for the API (e.g., `https://example.backlog.jp`)
+    /// # Errors
+    ///
+    /// Returns an error if URL construction or request building fails.
     fn to_http_request(&self, base_url: &Url) -> Result<http::Request<Vec<u8>>> {
         encode_download_request(self, base_url)?.into_http_request()
     }
 
-    /// Converts the parameter into a complete HTTP GET request for downloading.
+    /// Builds a [`reqwest::Request`] for a binary download.
     ///
-    /// # Arguments
-    /// * `client` - The reqwest client to use for building the request
-    /// * `base_url` - The base URL for the API (e.g., "https://example.backlog.jp")
+    /// # Errors
     ///
-    /// Returns a ready-to-execute reqwest::Request object for file download.
+    /// Returns an error if URL construction or request building fails.
     #[cfg(feature = "reqwest")]
     fn into_request(self, client: &ReqwestClient, base_url: &Url) -> Result<reqwest::Request>
     where
@@ -226,10 +229,7 @@ pub trait IntoDownloadRequest {
     }
 }
 
-/// A trait for converting request parameters into an upload request.
-///
-/// Similar to IntoRequest but specifically designed for file upload operations
-/// that use multipart/form-data encoding.
+/// Supplies the file and additional fields for a `multipart/form-data` upload.
 pub trait IntoUploadRequest {
     /// Returns the URL path for this upload request.
     fn path(&self) -> String;
@@ -237,7 +237,7 @@ pub trait IntoUploadRequest {
     /// Returns the file path to upload.
     fn file_path(&self) -> &PathBuf;
 
-    /// Returns the form field name for the file (default: "file").
+    /// Returns the form field name for the file. The default is `file`.
     fn file_field_name(&self) -> &str {
         "file"
     }
@@ -253,25 +253,31 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_into_request_trait_compiles() {
-        // This is a compilation test to ensure the trait is defined correctly
-        #[allow(dead_code)]
+    fn default_request_is_a_get_without_query_or_body() -> Result<()> {
         struct TestParams;
 
         impl IntoRequest for TestParams {
             fn path(&self) -> String {
-                "/test".to_string()
+                "/test".to_owned()
             }
         }
 
-        // If this compiles, the trait definition is correct
+        let request = TestParams.to_http_request(&base_url())?;
+        assert_eq!(request.method(), http::Method::GET);
+        assert_eq!(request.uri(), "https://example.backlog.jp/test");
+        assert_eq!(request.body(), b"");
+        #[cfg(feature = "reqwest")]
+        assert!(
+            TestParams
+                .into_request(&ReqwestClient::new(), &base_url())?
+                .body()
+                .is_none()
+        );
+        Ok(())
     }
 
     #[test]
-    fn test_into_upload_request_trait_compiles() {
-        use std::path::PathBuf;
-
-        #[allow(dead_code)]
+    fn upload_defaults_to_file_without_extra_fields() {
         struct TestUploadParams {
             file_path: PathBuf,
         }
@@ -286,19 +292,17 @@ mod tests {
             }
         }
 
-        // Test default implementations
         let params = TestUploadParams {
             file_path: PathBuf::from("/test/file.txt"),
         };
 
+        assert_eq!(params.file_path(), std::path::Path::new("/test/file.txt"));
         assert_eq!(params.file_field_name(), "file");
-        assert_eq!(params.additional_fields().len(), 0);
+        assert_eq!(params.additional_fields(), []);
     }
 
     #[test]
     fn test_into_upload_request_with_custom_field_name() {
-        use std::path::PathBuf;
-
         struct CustomUploadParams {
             file_path: PathBuf,
         }
@@ -312,7 +316,7 @@ mod tests {
                 &self.file_path
             }
 
-            fn file_field_name(&self) -> &str {
+            fn file_field_name(&self) -> &'static str {
                 "custom_file"
             }
         }
@@ -326,8 +330,6 @@ mod tests {
 
     #[test]
     fn test_into_upload_request_with_additional_fields() {
-        use std::path::PathBuf;
-
         struct UploadWithMetadata {
             file_path: PathBuf,
             description: String,
@@ -446,7 +448,7 @@ mod tests {
         );
         assert_eq!(request.headers()[http::header::ACCEPT], "application/json");
         assert!(request.headers().get(http::header::CONTENT_TYPE).is_none());
-        assert!(request.body().is_empty());
+        assert_eq!(request.body(), b"");
     }
 
     #[test]
@@ -473,6 +475,107 @@ mod tests {
             "application/x-www-form-urlencoded"
         );
         assert_eq!(request.body().as_slice(), b"name=a+b%26c");
+    }
+
+    #[test]
+    fn join_api_path_checks_the_segments_seen_by_the_url_parser() {
+        for segment in [".", "%2e", "%2E"] {
+            for second in ["", ".", "%2e", "%2E"] {
+                let path = format!("/projects/foo/{segment}{second}/files");
+                let error = join_api_path(&base_url(), &path).unwrap_err();
+                assert!(matches!(error, Error::UrlConstruction(message)
+                    if message == format!("path must not contain '.' or '..' segments: {path}")));
+            }
+        }
+        for path in [
+            " \u{1}../a",
+            "/a/.. \0",
+            "/a/%\t2e.\r/b",
+            "/a/.\n./b",
+            r"/a\%2E.\b",
+            "/a/..?x=1",
+            "/a/.#section",
+        ] {
+            assert!(
+                matches!(
+                    join_api_path(&base_url(), path),
+                    Err(Error::UrlConstruction(_))
+                ),
+                "{path:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn join_api_path_accepts_dotted_names_and_ignores_query_and_fragment() -> Result<()> {
+        for path in [
+            "/.hidden/a.b/.../..suffix",
+            "/%252E/%2e%2E%2e",
+            "/a?key=/../b",
+            "/a#/../b",
+            "/a/..%20",
+            "/a/b//c/",
+        ] {
+            let url = join_api_path(&base_url(), path)?;
+            assert_eq!(url.as_str(), format!("https://example.backlog.jp{path}"));
+        }
+        assert_eq!(join_api_path(&base_url(), "/a/\tx\ny\r")?.path(), "/a/xy");
+        Ok(())
+    }
+
+    #[test]
+    fn only_get_appends_query_pairs_to_the_existing_url() -> Result<()> {
+        struct Params(HttpMethod);
+
+        impl IntoRequest for Params {
+            fn method(&self) -> HttpMethod {
+                self.0
+            }
+
+            fn path(&self) -> String {
+                "/items?existing=1".to_owned()
+            }
+
+            fn to_query(&self) -> impl Serialize {
+                [("id[]", "2"), ("id[]", "2"), ("text", "")]
+            }
+
+            fn to_form(&self) -> impl Serialize {
+                [("tag[]", "a+b"), ("tag[]", "b c"), ("name", "")]
+            }
+        }
+
+        #[cfg(feature = "reqwest")]
+        let client = ReqwestClient::new();
+        for method in [
+            HttpMethod::Get,
+            HttpMethod::Post,
+            HttpMethod::Put,
+            HttpMethod::Patch,
+            HttpMethod::Delete,
+        ] {
+            let params = Params(method);
+            let request = params.to_http_request(&base_url())?;
+            assert_eq!(request.method(), method.to_http_method());
+            assert_eq!(request.headers()[http::header::ACCEPT], "application/json");
+            if method == HttpMethod::Get {
+                assert_eq!(
+                    request.uri().query(),
+                    Some("existing=1&id%5B%5D=2&id%5B%5D=2&text=")
+                );
+                assert_eq!(request.body(), b"");
+            } else {
+                assert_eq!(request.uri().query(), Some("existing=1"));
+                assert_eq!(request.body(), b"tag%5B%5D=a%2Bb&tag%5B%5D=b+c&name=");
+                assert_eq!(
+                    request.headers()[http::header::CONTENT_TYPE],
+                    "application/x-www-form-urlencoded"
+                );
+            }
+            #[cfg(feature = "reqwest")]
+            assert_same_request(&request, &params.into_request(&client, &base_url())?);
+        }
+        Ok(())
     }
 
     #[test]
@@ -516,7 +619,7 @@ mod tests {
             "https://example.backlog.jp/api/v2/users/1/icon"
         );
         assert!(request.headers().is_empty());
-        assert!(request.body().is_empty());
+        assert_eq!(request.body(), b"");
     }
 
     #[cfg(feature = "reqwest")]

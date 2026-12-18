@@ -9,8 +9,7 @@ pub enum HttpMethod {
 }
 
 impl HttpMethod {
-    /// Convert to http::Method, which reqwest re-exports as reqwest::Method
-    /// This is intentionally not a From implementation to keep it internal
+    /// Converts to the [`http::Method`] shared by the HTTP backends.
     pub(crate) fn to_http_method(self) -> http::Method {
         match self {
             HttpMethod::Get => http::Method::GET,

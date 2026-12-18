@@ -22,7 +22,7 @@ pub enum Error {
     #[error("Validation error: {0}")]
     Validation(#[from] backlog_core::Error),
 
-    /// Builder required field missing (from derive_builder)
+    /// A required field was missing from a `derive_builder` builder.
     #[error("Builder error: required field '{field}' not set")]
     BuilderFieldMissing { field: String },
 
@@ -61,7 +61,7 @@ pub enum Error {
     },
 }
 
-/// Result type alias using the [`Error`] type.
+/// Result of an API operation that can return [`enum@Error`].
 pub type Result<T> = std::result::Result<T, Error>;
 
 impl From<UninitializedFieldError> for Error {
@@ -78,7 +78,8 @@ pub struct BacklogApiErrorEntry {
     pub message: String,
     pub code: i64,
     #[serde(rename = "moreInfo")]
-    pub more_info: Option<String>, // API can return empty string, map to Option
+    /// Missing and null values are `None`. An empty string remains `Some("")`.
+    pub more_info: Option<String>,
 }
 
 /// Represents the error response structure from the Backlog API.
@@ -114,17 +115,7 @@ mod tests {
             }],
             errors_summary: "Not found".to_string(),
         };
-        let err_string = err.to_string();
-        assert!(
-            err_string.contains("404"),
-            "HttpStatus error should contain status code: {}",
-            err_string
-        );
-        assert!(
-            err_string.contains("Not found"),
-            "HttpStatus error should contain message: {}",
-            err_string
-        );
+        assert_eq!(err.to_string(), "Backlog API Error (HTTP 404): Not found");
     }
 
     #[test]
@@ -143,16 +134,9 @@ mod tests {
             path: "/tmp/test.txt".to_string(),
             message: "permission denied".to_string(),
         };
-        let err_string = err.to_string();
-        assert!(
-            err_string.contains("/tmp/test.txt"),
-            "FileRead error should contain path: {}",
-            err_string
-        );
-        assert!(
-            err_string.contains("permission denied"),
-            "FileRead error should contain message: {}",
-            err_string
+        assert_eq!(
+            err.to_string(),
+            "Failed to read file '/tmp/test.txt': permission denied"
         );
     }
 
