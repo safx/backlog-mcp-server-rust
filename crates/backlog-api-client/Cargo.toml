@@ -20,21 +20,19 @@ star = ["backlog-star", "backlog-domain-models"]
 rate-limit = ["backlog-rate-limit"]
 watching = ["backlog-watching"]
 webhook = ["backlog-webhook"]
-schemars = [ # Added schemars feature to propagate to sub-crates
+schemars = [
     "backlog-core/schemars",
     "backlog-domain-models?/schemars",
     "backlog-issue?/schemars",
     "backlog-project?/schemars",
-    # "backlog-space/schemars", # Add if/when space has schemars
-    # "backlog-user/schemars", # Removed as backlog-user doesn't have this feature
     "backlog-document?/schemars",
     "backlog-git?/schemars",
     "backlog-file?/schemars",
     "backlog-wiki?/schemars",
     "backlog-team?/schemars",
-    # "backlog-star?/schemars", # Removed as backlog-star doesn't have this feature
     "backlog-webhook?/schemars",
 ]
+# Writable features only enable writes for domains already selected.
 all_writable = ["issue_writable", "project_writable", "space_writable", "user_writable", "document_writable", "git_writable", "wiki_writable", "team_writable", "star_writable", "watching_writable", "webhook_writable"]
 issue_writable = ["backlog-issue?/writable", "backlog-client/writable"]
 project_writable = ["backlog-project?/writable", "backlog-client/writable"]
@@ -67,11 +65,6 @@ backlog-star = { path = "../backlog-star", optional = true }
 backlog-rate-limit = { path = "../backlog-rate-limit", optional = true }
 backlog-watching = { path = "../backlog-watching", optional = true }
 backlog-webhook = { path = "../backlog-webhook", optional = true }
-tokio = { workspace = true }
-url = { workspace = true }
-
-# For examples
-chrono = { workspace = true }
 
 [[example]]
 name = "custom_fields_example"
@@ -84,6 +77,7 @@ path = "../../examples/custom_fields_simple.rs"
 required-features = ["issue", "issue_writable"]
 
 [dev-dependencies]
+chrono = { workspace = true }
 wiremock = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 serde_json = { workspace = true }

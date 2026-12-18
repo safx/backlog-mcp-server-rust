@@ -1,416 +1,161 @@
-//! Tests for BacklogApiClient facade.
-//!
-//! This test module verifies:
-//! - Client construction with valid/invalid URLs
-//! - Builder pattern methods (with_api_key, with_auth_token)
-//! - API accessor methods return correct types
-//!
-//! Deep integration tests are handled by individual domain crates.
+//! Public API and request forwarding through `BacklogApiClient`.
 
-mod common;
+use backlog_api_client::{ApiError, client::BacklogApiClient};
 
-use backlog_api_client::client::BacklogApiClient;
-use common::*;
-use wiremock::MockServer;
+#[test]
+fn accepts_http_and_https_base_urls() -> Result<(), ApiError> {
+    for url in ["http://localhost:8080", "https://example.backlog.jp"] {
+        BacklogApiClient::new(url)?
+            .with_api_key(String::from("test-key"))
+            .with_auth_token("token");
+    }
+    Ok(())
+}
 
-// =============================================================================
-// Constructor Tests
-// =============================================================================
-
-mod constructor_tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn test_new_with_valid_https_url_success() {
-        let mock_server = MockServer::start().await;
-        let result = BacklogApiClient::new(&mock_server.uri());
+#[test]
+fn invalid_base_urls_return_url_errors() {
+    for url in [
+        "",
+        "not-a-valid-url",
+        "example.backlog.jp",
+        "https://[broken",
+    ] {
         assert!(
-            result.is_ok(),
-            "new() should succeed with valid mock server URL"
+            matches!(BacklogApiClient::new(url), Err(ApiError::Url(_))),
+            "expected a URL error for {url:?}"
         );
     }
-
-    #[tokio::test]
-    async fn test_new_with_valid_http_url_success() {
-        let result = BacklogApiClient::new("http://localhost:8080");
-        assert!(result.is_ok(), "new() should succeed with valid http URL");
-    }
-
-    #[test]
-    fn test_new_with_invalid_url_error() {
-        let result = BacklogApiClient::new("not-a-valid-url");
-        assert!(result.is_err(), "new() should fail with invalid URL");
-        if let Err(err) = result {
-            assert!(
-                matches!(err, backlog_api_core::Error::Url(_)),
-                "Error should be Url variant, got: {:?}",
-                err
-            );
-        }
-    }
-
-    #[test]
-    fn test_new_with_empty_url_error() {
-        let result = BacklogApiClient::new("");
-        assert!(result.is_err(), "new() should fail with empty URL");
-        if let Err(err) = result {
-            assert!(
-                matches!(err, backlog_api_core::Error::Url(_)),
-                "Error should be Url variant for empty URL"
-            );
-        }
-    }
-
-    #[test]
-    fn test_new_with_missing_scheme_error() {
-        let result = BacklogApiClient::new("example.backlog.jp");
-        assert!(result.is_err(), "new() should fail without URL scheme");
-        if let Err(err) = result {
-            assert!(
-                matches!(err, backlog_api_core::Error::Url(_)),
-                "Error should be Url variant for missing scheme"
-            );
-        }
-    }
 }
 
-// =============================================================================
-// Builder Method Tests
-// =============================================================================
-
-mod builder_tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn test_with_api_key_builder_pattern() {
-        let mock_server = MockServer::start().await;
-        let client = BacklogApiClient::new(&mock_server.uri())
-            .expect("Client creation should succeed")
-            .with_api_key("test-api-key");
-
-        // If we reach here, builder pattern works
-        drop(client);
-    }
-
-    #[tokio::test]
-    async fn test_with_auth_token_builder_pattern() {
-        let mock_server = MockServer::start().await;
-        let client = BacklogApiClient::new(&mock_server.uri())
-            .expect("Client creation should succeed")
-            .with_auth_token("oauth-bearer-token");
-
-        drop(client);
-    }
-
-    #[tokio::test]
-    async fn test_builder_methods_can_be_chained() {
-        let mock_server = MockServer::start().await;
-        // Note: In practice you'd use one or the other, but chaining should compile
-        let client = BacklogApiClient::new(&mock_server.uri())
-            .expect("Client creation should succeed")
-            .with_api_key("api-key")
-            .with_auth_token("token");
-
-        drop(client);
-    }
-
-    #[tokio::test]
-    async fn test_with_api_key_accepts_owned_string() {
-        let mock_server = MockServer::start().await;
-        let key = String::from("my-api-key");
-        let client = BacklogApiClient::new(&mock_server.uri())
-            .expect("Client creation should succeed")
-            .with_api_key(key);
-
-        drop(client);
-    }
-}
-
-// =============================================================================
-// API Accessor Tests (Feature-Gated)
-// =============================================================================
-
+// Each accessor takes a shared reference and returns the publicly re-exported API by value.
 #[cfg(feature = "issue")]
-mod issue_accessor_tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn test_issue_accessor_returns_issue_api() {
-        let mock_server = MockServer::start().await;
-        let client = setup_api_client(&mock_server).await;
-
-        let issue_api = client.issue();
-        // Type assertion - if this compiles, the return type is correct
-        let _: backlog_issue::IssueApi = issue_api;
-    }
-
-    #[tokio::test]
-    async fn test_issue_accessor_multiple_calls_independent() {
-        let mock_server = MockServer::start().await;
-        let client = setup_api_client(&mock_server).await;
-
-        let api1 = client.issue();
-        let api2 = client.issue();
-
-        // Both should be usable independently
-        drop(api1);
-        drop(api2);
-    }
-}
-
+const _: fn(&BacklogApiClient) -> backlog_api_client::IssueApi = BacklogApiClient::issue;
 #[cfg(feature = "project")]
-mod project_accessor_tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn test_project_accessor_returns_project_api() {
-        let mock_server = MockServer::start().await;
-        let client = setup_api_client(&mock_server).await;
-
-        let project_api = client.project();
-        let _: backlog_project::ProjectApi = project_api;
-    }
-}
-
+const _: fn(&BacklogApiClient) -> backlog_api_client::ProjectApi = BacklogApiClient::project;
 #[cfg(feature = "space")]
-mod space_accessor_tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn test_space_accessor_returns_space_api() {
-        let mock_server = MockServer::start().await;
-        let client = setup_api_client(&mock_server).await;
-
-        let space_api = client.space();
-        let _: backlog_space::SpaceApi = space_api;
-    }
-}
-
+const _: fn(&BacklogApiClient) -> backlog_api_client::SpaceApi = BacklogApiClient::space;
 #[cfg(feature = "user")]
-mod user_accessor_tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn test_user_accessor_returns_user_api() {
-        let mock_server = MockServer::start().await;
-        let client = setup_api_client(&mock_server).await;
-
-        let user_api = client.user();
-        let _: backlog_user::UserApi = user_api;
-    }
-}
-
+const _: fn(&BacklogApiClient) -> backlog_api_client::UserApi = BacklogApiClient::user;
 #[cfg(feature = "document")]
-mod document_accessor_tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn test_document_accessor_returns_document_api() {
-        let mock_server = MockServer::start().await;
-        let client = setup_api_client(&mock_server).await;
-
-        let doc_api = client.document();
-        let _: backlog_document::DocumentApi = doc_api;
-    }
-}
-
+const _: fn(&BacklogApiClient) -> backlog_api_client::DocumentApi = BacklogApiClient::document;
 #[cfg(feature = "git")]
-mod git_accessor_tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn test_git_accessor_returns_git_api() {
-        let mock_server = MockServer::start().await;
-        let client = setup_api_client(&mock_server).await;
-
-        let git_api = client.git();
-        let _: backlog_git::api::GitApi = git_api;
-    }
-}
-
+const _: fn(&BacklogApiClient) -> backlog_api_client::GitApi = BacklogApiClient::git;
 #[cfg(feature = "file")]
-mod file_accessor_tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn test_file_accessor_returns_file_api() {
-        let mock_server = MockServer::start().await;
-        let client = setup_api_client(&mock_server).await;
-
-        let file_api = client.file();
-        let _: backlog_file::FileApi = file_api;
-    }
-}
-
+const _: fn(&BacklogApiClient) -> backlog_api_client::FileApi = BacklogApiClient::file;
 #[cfg(feature = "wiki")]
-mod wiki_accessor_tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn test_wiki_accessor_returns_wiki_api() {
-        let mock_server = MockServer::start().await;
-        let client = setup_api_client(&mock_server).await;
-
-        let wiki_api = client.wiki();
-        let _: backlog_wiki::WikiApi = wiki_api;
-    }
-}
-
+const _: fn(&BacklogApiClient) -> backlog_api_client::WikiApi = BacklogApiClient::wiki;
 #[cfg(feature = "activity")]
-mod activity_accessor_tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn test_activity_accessor_returns_activity_api() {
-        let mock_server = MockServer::start().await;
-        let client = setup_api_client(&mock_server).await;
-
-        let activity_api = client.activity();
-        let _: backlog_activity::ActivityApi = activity_api;
-    }
-}
-
+const _: fn(&BacklogApiClient) -> backlog_api_client::ActivityApi = BacklogApiClient::activity;
 #[cfg(feature = "team")]
-mod team_accessor_tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn test_team_accessor_returns_team_api() {
-        let mock_server = MockServer::start().await;
-        let client = setup_api_client(&mock_server).await;
-
-        let team_api = client.team();
-        let _: backlog_team::TeamApi = team_api;
-    }
-}
-
+const _: fn(&BacklogApiClient) -> backlog_api_client::TeamApi = BacklogApiClient::team;
 #[cfg(feature = "star")]
-mod star_accessor_tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn test_star_accessor_returns_star_api() {
-        let mock_server = MockServer::start().await;
-        let client = setup_api_client(&mock_server).await;
-
-        let star_api = client.star();
-        let _: backlog_star::StarApi = star_api;
-    }
-}
-
+const _: fn(&BacklogApiClient) -> backlog_api_client::StarApi = BacklogApiClient::star;
 #[cfg(feature = "rate-limit")]
-mod rate_limit_accessor_tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn test_rate_limit_accessor_returns_rate_limit_api() {
-        let mock_server = MockServer::start().await;
-        let client = setup_api_client(&mock_server).await;
-
-        let rate_limit_api = client.rate_limit();
-        let _: backlog_rate_limit::RateLimitApi = rate_limit_api;
-    }
-}
-
+const _: fn(&BacklogApiClient) -> backlog_api_client::RateLimitApi = BacklogApiClient::rate_limit;
 #[cfg(feature = "watching")]
-mod watching_accessor_tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn test_watching_accessor_returns_watching_api() {
-        let mock_server = MockServer::start().await;
-        let client = setup_api_client(&mock_server).await;
-
-        let watching_api = client.watching();
-        let _: backlog_watching::WatchingApi = watching_api;
-    }
-}
-
+const _: fn(&BacklogApiClient) -> backlog_api_client::WatchingApi = BacklogApiClient::watching;
 #[cfg(feature = "webhook")]
-mod webhook_accessor_tests {
+const _: fn(&BacklogApiClient) -> backlog_api_client::WebhookApi = BacklogApiClient::webhook;
+
+#[cfg(any(feature = "issue", feature = "rate-limit"))]
+mod requests {
     use super::*;
+    use serde_json::json;
+    use wiremock::{
+        Mock, MockServer, ResponseTemplate,
+        matchers::{header, method, path, query_param_is_missing},
+    };
 
+    #[cfg(feature = "issue")]
     #[tokio::test]
-    async fn test_webhook_accessor_returns_webhook_api() {
-        let mock_server = MockServer::start().await;
-        let client = setup_api_client(&mock_server).await;
+    async fn issue_clients_keep_the_api_key_set_at_creation() -> Result<(), ApiError> {
+        use backlog_api_client::backlog_issue::CountIssueParams;
 
-        let webhook_api = client.webhook();
-        let _: backlog_webhook::WebhookApi = webhook_api;
+        let server = MockServer::start().await;
+        for (key, count) in [("first", 1), ("second", 2)] {
+            Mock::given(method("GET"))
+                .and(path("/api/v2/issues/count"))
+                .and(header("Backlog-API-Key", key))
+                .and(query_param_is_missing("apiKey"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!({"count": count})))
+                .expect(1)
+                .mount(&server)
+                .await;
+        }
+
+        let client = BacklogApiClient::new(&server.uri())?.with_api_key("first");
+        let first = client.issue();
+        let second = client.with_api_key(String::from("second")).issue();
+
+        assert_eq!(
+            first.count_issue(CountIssueParams::default()).await?.count,
+            1
+        );
+        assert_eq!(
+            second.count_issue(CountIssueParams::default()).await?.count,
+            2
+        );
+        Ok(())
     }
-}
 
-// =============================================================================
-// Integration Smoke Tests
-// =============================================================================
-
-#[cfg(feature = "rate-limit")]
-mod smoke_tests {
-    use super::*;
-
+    #[cfg(feature = "rate-limit")]
     #[tokio::test]
-    async fn test_rate_limit_api_smoke_test() {
-        let mock_server = MockServer::start().await;
-        let client = setup_api_client(&mock_server).await;
-
-        let rate_limit_response = json!({
+    async fn rate_limit_forwards_bearer_token_and_decodes_response() -> Result<(), ApiError> {
+        let server = MockServer::start().await;
+        let body = json!({
             "rateLimit": {
-                "read": { "limit": 600, "remaining": 599, "reset": 1234567890 },
-                "update": { "limit": 150, "remaining": 150, "reset": 1234567890 },
-                "search": { "limit": 150, "remaining": 150, "reset": 1234567890 },
-                "icon": { "limit": 60, "remaining": 60, "reset": 1234567890 }
+                "read": { "limit": 600, "remaining": 599, "reset": 1_234_567_890 },
+                "update": { "limit": 150, "remaining": 150, "reset": 1_234_567_890 },
+                "search": { "limit": 150, "remaining": 150, "reset": 1_234_567_890 },
+                "icon": { "limit": 60, "remaining": 60, "reset": 1_234_567_890 }
             }
         });
 
         Mock::given(method("GET"))
             .and(path("/api/v2/rateLimit"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(&rate_limit_response))
-            .mount(&mock_server)
+            .and(header("Authorization", "Bearer test-token"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(body))
+            .expect(1)
+            .mount(&server)
             .await;
 
-        let rate_limit_api = client.rate_limit();
-        let result = rate_limit_api.get_rate_limit().await;
-
-        assert!(
-            result.is_ok(),
-            "Smoke test should succeed through full client stack"
-        );
-
-        let response = result.expect("get_rate_limit should succeed");
-        assert_eq!(
-            response.rate_limit.read.limit, 600,
-            "Response should be parsed correctly"
-        );
+        let client = BacklogApiClient::new(&server.uri())?.with_auth_token("test-token");
+        let response = client.rate_limit().get_rate_limit().await?;
+        assert_eq!(response.rate_limit.read.limit, 600);
+        Ok(())
     }
 
+    #[cfg(feature = "rate-limit")]
     #[tokio::test]
-    async fn test_rate_limit_api_error_propagation() {
-        let mock_server = MockServer::start().await;
-        let client = setup_api_client(&mock_server).await;
-
-        let error_response = json!({
-            "errors": [
-                {
-                    "message": "Authentication failure",
-                    "code": 1,
-                    "moreInfo": ""
-                }
-            ]
+    async fn chained_credentials_reach_the_server_and_preserve_api_errors() -> Result<(), ApiError>
+    {
+        let server = MockServer::start().await;
+        let body = json!({
+            "errors": [{"message": "Authentication failure", "code": 1, "moreInfo": ""}]
         });
 
         Mock::given(method("GET"))
             .and(path("/api/v2/rateLimit"))
-            .respond_with(ResponseTemplate::new(401).set_body_json(&error_response))
-            .mount(&mock_server)
+            .and(header("Backlog-API-Key", "test-key"))
+            .and(header("Authorization", "Bearer test-token"))
+            .and(query_param_is_missing("apiKey"))
+            .respond_with(ResponseTemplate::new(401).set_body_json(body))
+            .expect(1)
+            .mount(&server)
             .await;
 
-        let rate_limit_api = client.rate_limit();
-        let result = rate_limit_api.get_rate_limit().await;
-
-        let err = result.expect_err("Should return 401 error");
-        assert!(
-            matches!(err, backlog_api_core::Error::HttpStatus { status: 401, .. }),
-            "Error should propagate HTTP status correctly"
-        );
+        let client = BacklogApiClient::new(&server.uri())?
+            .with_api_key("test-key")
+            .with_auth_token("test-token");
+        let err = client.rate_limit().get_rate_limit().await.unwrap_err();
+        let ApiError::HttpStatus { status, errors, .. } = err else {
+            panic!("unexpected error: {err:?}");
+        };
+        assert_eq!(status, 401);
+        assert_eq!(errors.len(), 1);
+        assert_eq!(errors[0].code, 1);
+        assert_eq!(errors[0].message, "Authentication failure");
+        assert_eq!(errors[0].more_info.as_deref(), Some(""));
+        Ok(())
     }
 }
