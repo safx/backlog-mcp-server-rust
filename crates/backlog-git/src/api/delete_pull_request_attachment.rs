@@ -37,9 +37,11 @@ impl IntoRequest for DeletePullRequestAttachmentParams {
     }
 
     fn path(&self) -> String {
-        format!(
-            "/api/v2/projects/{}/git/repositories/{}/pullRequests/{}/attachments/{}",
-            self.project_id_or_key, self.repo_id_or_name, self.number, self.attachment_id
+        super::path::attachment(
+            &self.project_id_or_key,
+            &self.repo_id_or_name,
+            self.number,
+            self.attachment_id,
         )
     }
 }

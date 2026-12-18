@@ -9,6 +9,7 @@ mod get_repository;
 mod get_repository_list;
 #[cfg(feature = "client")]
 mod git_api;
+mod path;
 
 #[cfg(feature = "writable")]
 mod add_pull_request;

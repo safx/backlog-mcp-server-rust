@@ -1,5 +1,4 @@
-use backlog_api_core::DownloadedFile;
-use backlog_api_core::IntoDownloadRequest;
+use backlog_api_core::{DownloadedFile, IntoDownloadRequest};
 use backlog_core::{
     ProjectIdOrKey, RepositoryIdOrName,
     identifier::{PullRequestAttachmentId, PullRequestNumber},
@@ -33,9 +32,11 @@ impl DownloadPullRequestAttachmentParams {
 
 impl IntoDownloadRequest for DownloadPullRequestAttachmentParams {
     fn path(&self) -> String {
-        format!(
-            "/api/v2/projects/{}/git/repositories/{}/pullRequests/{}/attachments/{}",
-            self.project_id_or_key, self.repo_id_or_name, self.number, self.attachment_id
+        super::path::attachment(
+            &self.project_id_or_key,
+            &self.repo_id_or_name,
+            self.number,
+            self.attachment_id,
         )
     }
 }

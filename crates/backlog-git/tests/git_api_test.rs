@@ -1,10 +1,9 @@
 #![cfg(feature = "client")]
 
 mod common;
-use common::*;
 
 use backlog_core::{
-    ProjectIdOrKey, RepositoryIdOrName,
+    RepositoryIdOrName,
     identifier::{Identifier, PullRequestAttachmentId, PullRequestNumber, StatusId, UserId},
 };
 use backlog_git::api::{
@@ -13,45 +12,36 @@ use backlog_git::api::{
     GetPullRequestListParams, GetPullRequestParams, GetRepositoryListParams, GetRepositoryParams,
 };
 use backlog_git::models::PrCommentOrder;
+use common::{assert_api_error, comment, project, pull_request, repository, setup_git_api};
+use serde_json::{Value, json};
 use std::str::FromStr;
-use wiremock::matchers::query_param;
+use wiremock::{
+    Mock, ResponseTemplate,
+    matchers::{method, path, query_param},
+};
+
+fn repository_response() -> Value {
+    json!({
+        "id": 1, "projectId": 100, "name": "test-repo", "description": "Test repository",
+        "hookUrl": null, "httpUrl": "https://example.backlog.jp/git/TEST/test-repo.git",
+        "sshUrl": "git@example.backlog.jp:TEST/test-repo.git", "displayOrder": 1,
+        "pushedAt": null, "createdUser": null, "created": "2023-01-01T00:00:00Z",
+        "updatedUser": null, "updated": "2023-01-01T00:00:00Z"
+    })
+}
 
 #[tokio::test]
 async fn test_get_repository_list_success() {
-    let mock_server = MockServer::start().await;
-    let api = setup_git_api(&mock_server).await;
+    let (mock_server, api) = setup_git_api().await;
 
     Mock::given(method("GET"))
         .and(path("/api/v2/projects/TEST/git/repositories"))
-        .respond_with(
-            ResponseTemplate::new(200)
-                .set_body_string(
-                    r#"[
-                {
-                    "id": 1,
-                    "projectId": 100,
-                    "name": "test-repo",
-                    "description": "Test repository",
-                    "hookUrl": null,
-                    "httpUrl": "https://example.backlog.jp/git/TEST/test-repo.git",
-                    "sshUrl": "git@example.backlog.jp:TEST/test-repo.git",
-                    "displayOrder": 1,
-                    "pushedAt": null,
-                    "createdUser": null,
-                    "created": "2023-01-01T00:00:00Z",
-                    "updatedUser": null,
-                    "updated": "2023-01-01T00:00:00Z"
-                }
-            ]"#,
-                )
-                .insert_header("content-type", "application/json"),
-        )
+        .respond_with(ResponseTemplate::new(200).set_body_json([repository_response()]))
+        .expect(1)
         .mount(&mock_server)
         .await;
 
-    let params = GetRepositoryListParams::new(
-        ProjectIdOrKey::from_str("TEST").expect("TEST is a valid project key"),
-    );
+    let params = GetRepositoryListParams::new(project());
     let result = api.get_repository_list(params).await;
 
     let repositories = result.expect("get_repository_list should succeed");
@@ -61,35 +51,16 @@ async fn test_get_repository_list_success() {
 
 #[tokio::test]
 async fn test_get_repository_success() {
-    let mock_server = MockServer::start().await;
-    let api = setup_git_api(&mock_server).await;
+    let (mock_server, api) = setup_git_api().await;
 
     Mock::given(method("GET"))
         .and(path("/api/v2/projects/TEST/git/repositories/test-repo"))
-        .respond_with(ResponseTemplate::new(200).set_body_string(
-            r#"{
-                "id": 1,
-                "projectId": 100,
-                "name": "test-repo",
-                "description": "Test repository",
-                "hookUrl": null,
-                "httpUrl": "https://example.backlog.jp/git/TEST/test-repo.git",
-                "sshUrl": "git@example.backlog.jp:TEST/test-repo.git",
-                "displayOrder": 1,
-                "pushedAt": null,
-                "createdUser": null,
-                "created": "2023-01-01T00:00:00Z",
-                "updatedUser": null,
-                "updated": "2023-01-01T00:00:00Z"
-            }"#,
-        ))
+        .respond_with(ResponseTemplate::new(200).set_body_json(repository_response()))
+        .expect(1)
         .mount(&mock_server)
         .await;
 
-    let params = GetRepositoryParams::new(
-        ProjectIdOrKey::from_str("TEST").expect("TEST is a valid project key"),
-        RepositoryIdOrName::from_str("test-repo").expect("test-repo is a valid repository name"),
-    );
+    let params = GetRepositoryParams::new(project(), repository());
     let result = api.get_repository(params).await;
 
     let repository = result.expect("get_repository should succeed");
@@ -98,45 +69,18 @@ async fn test_get_repository_success() {
 
 #[tokio::test]
 async fn test_get_pull_request_list_success() {
-    let mock_server = MockServer::start().await;
-    let api = setup_git_api(&mock_server).await;
+    let (mock_server, api) = setup_git_api().await;
 
     Mock::given(method("GET"))
         .and(path(
             "/api/v2/projects/TEST/git/repositories/test-repo/pullRequests",
         ))
-        .respond_with(ResponseTemplate::new(200).set_body_string(
-            r#"[
-                {
-                    "id": 1,
-                    "projectId": 100,
-                    "repositoryId": 1,
-                    "number": 1,
-                    "summary": "Test PR",
-                    "description": "Test description",
-                    "base": "main",
-                    "branch": "feature/test",
-                    "status": {"id": 1, "name": "Open"},
-                    "assignee": null,
-                    "issue": null,
-                    "baseCommit": null,
-                    "branchCommit": null,
-                    "closeAt": null,
-                    "mergeAt": null,
-                    "createdUser": null,
-                    "created": "2023-01-01T00:00:00Z",
-                    "updatedUser": null,
-                    "updated": "2023-01-01T00:00:00Z"
-                }
-            ]"#,
-        ))
+        .respond_with(ResponseTemplate::new(200).set_body_json([pull_request()]))
+        .expect(1)
         .mount(&mock_server)
         .await;
 
-    let params = GetPullRequestListParams::new(
-        ProjectIdOrKey::from_str("TEST").expect("TEST is a valid project key"),
-        RepositoryIdOrName::from_str("test-repo").expect("test-repo is a valid repository name"),
-    );
+    let params = GetPullRequestListParams::new(project(), repository());
     let result = api.get_pull_request_list(params).await;
 
     let pull_requests = result.expect("get_pull_request_list should succeed");
@@ -146,44 +90,18 @@ async fn test_get_pull_request_list_success() {
 
 #[tokio::test]
 async fn test_get_pull_request_success() {
-    let mock_server = MockServer::start().await;
-    let api = setup_git_api(&mock_server).await;
+    let (mock_server, api) = setup_git_api().await;
 
     Mock::given(method("GET"))
         .and(path(
             "/api/v2/projects/TEST/git/repositories/test-repo/pullRequests/1",
         ))
-        .respond_with(ResponseTemplate::new(200).set_body_string(
-            r#"{
-                "id": 1,
-                "projectId": 100,
-                "repositoryId": 1,
-                "number": 1,
-                "summary": "Test PR",
-                "description": "Test description",
-                "base": "main",
-                "branch": "feature/test",
-                "status": {"id": 1, "name": "Open"},
-                "assignee": null,
-                "issue": null,
-                "baseCommit": null,
-                "branchCommit": null,
-                "closeAt": null,
-                "mergeAt": null,
-                "createdUser": null,
-                "created": "2023-01-01T00:00:00Z",
-                "updatedUser": null,
-                "updated": "2023-01-01T00:00:00Z"
-            }"#,
-        ))
+        .respond_with(ResponseTemplate::new(200).set_body_json(pull_request()))
+        .expect(1)
         .mount(&mock_server)
         .await;
 
-    let params = GetPullRequestParams::new(
-        ProjectIdOrKey::from_str("TEST").expect("TEST is a valid project key"),
-        RepositoryIdOrName::from_str("test-repo").expect("test-repo is a valid repository name"),
-        PullRequestNumber::new(1),
-    );
+    let params = GetPullRequestParams::new(project(), repository(), PullRequestNumber::new(1));
     let result = api.get_pull_request(params).await;
 
     let pull_request = result.expect("get_pull_request should succeed");
@@ -193,21 +111,18 @@ async fn test_get_pull_request_success() {
 
 #[tokio::test]
 async fn test_get_pull_request_count_success() {
-    let mock_server = MockServer::start().await;
-    let api = setup_git_api(&mock_server).await;
+    let (mock_server, api) = setup_git_api().await;
 
     Mock::given(method("GET"))
         .and(path(
             "/api/v2/projects/TEST/git/repositories/test-repo/pullRequests/count",
         ))
         .respond_with(ResponseTemplate::new(200).set_body_string(r#"{"count": 5}"#))
+        .expect(1)
         .mount(&mock_server)
         .await;
 
-    let params = GetPullRequestCountParams::new(
-        ProjectIdOrKey::from_str("TEST").expect("TEST is a valid project key"),
-        RepositoryIdOrName::from_str("test-repo").expect("test-repo is a valid repository name"),
-    );
+    let params = GetPullRequestCountParams::new(project(), repository());
     let result = api.get_pull_request_count(params).await;
 
     let count = result.expect("get_pull_request_count should succeed");
@@ -216,43 +131,19 @@ async fn test_get_pull_request_count_success() {
 
 #[tokio::test]
 async fn test_get_pull_request_comment_list_success() {
-    let mock_server = MockServer::start().await;
-    let api = setup_git_api(&mock_server).await;
+    let (mock_server, api) = setup_git_api().await;
 
     Mock::given(method("GET"))
         .and(path(
             "/api/v2/projects/TEST/git/repositories/test-repo/pullRequests/1/comments",
         ))
-        .respond_with(ResponseTemplate::new(200).set_body_string(
-            r#"[
-                {
-                    "id": 1,
-                    "content": "Test comment",
-                    "changeLog": [],
-                    "createdUser": {
-                        "id": 1,
-                        "userId": "admin",
-                        "name": "admin",
-                        "roleType": 1,
-                        "lang": "ja",
-                        "mailAddress": "admin@example.com",
-                        "lastLoginTime": null
-                    },
-                    "created": "2023-01-01T00:00:00Z",
-                    "updated": "2023-01-01T00:00:00Z",
-                    "stars": [],
-                    "notifications": []
-                }
-            ]"#,
-        ))
+        .respond_with(ResponseTemplate::new(200).set_body_json([comment("Test comment")]))
+        .expect(1)
         .mount(&mock_server)
         .await;
 
-    let params = GetPullRequestCommentListParams::new(
-        ProjectIdOrKey::from_str("TEST").expect("TEST is a valid project key"),
-        RepositoryIdOrName::from_str("test-repo").expect("test-repo is a valid repository name"),
-        PullRequestNumber::new(1),
-    );
+    let params =
+        GetPullRequestCommentListParams::new(project(), repository(), PullRequestNumber::new(1));
     let result = api.get_pull_request_comment_list(params).await;
 
     let comments = result.expect("get_pull_request_comment_list should succeed");
@@ -262,22 +153,19 @@ async fn test_get_pull_request_comment_list_success() {
 
 #[tokio::test]
 async fn test_get_pull_request_comment_count_success() {
-    let mock_server = MockServer::start().await;
-    let api = setup_git_api(&mock_server).await;
+    let (mock_server, api) = setup_git_api().await;
 
     Mock::given(method("GET"))
         .and(path(
             "/api/v2/projects/TEST/git/repositories/test-repo/pullRequests/1/comments/count",
         ))
         .respond_with(ResponseTemplate::new(200).set_body_string(r#"{"count": 3}"#))
+        .expect(1)
         .mount(&mock_server)
         .await;
 
-    let params = GetPullRequestCommentCountParams::new(
-        ProjectIdOrKey::from_str("TEST").expect("TEST is a valid project key"),
-        RepositoryIdOrName::from_str("test-repo").expect("test-repo is a valid repository name"),
-        PullRequestNumber::new(1),
-    );
+    let params =
+        GetPullRequestCommentCountParams::new(project(), repository(), PullRequestNumber::new(1));
     let result = api.get_pull_request_comment_count(params).await;
 
     let count = result.expect("get_pull_request_comment_count should succeed");
@@ -286,8 +174,7 @@ async fn test_get_pull_request_comment_count_success() {
 
 #[tokio::test]
 async fn test_get_pull_request_attachment_list_success() {
-    let mock_server = MockServer::start().await;
-    let api = setup_git_api(&mock_server).await;
+    let (mock_server, api) = setup_git_api().await;
 
     Mock::given(method("GET"))
         .and(path(
@@ -302,14 +189,12 @@ async fn test_get_pull_request_attachment_list_success() {
                 }
             ]"#,
         ))
+        .expect(1)
         .mount(&mock_server)
         .await;
 
-    let params = GetPullRequestAttachmentListParams::new(
-        ProjectIdOrKey::from_str("TEST").expect("TEST is a valid project key"),
-        RepositoryIdOrName::from_str("test-repo").expect("test-repo is a valid repository name"),
-        PullRequestNumber::new(1),
-    );
+    let params =
+        GetPullRequestAttachmentListParams::new(project(), repository(), PullRequestNumber::new(1));
     let result = api.get_pull_request_attachment_list(params).await;
 
     let attachments = result.expect("get_pull_request_attachment_list should succeed");
@@ -320,8 +205,7 @@ async fn test_get_pull_request_attachment_list_success() {
 
 #[tokio::test]
 async fn test_download_pull_request_attachment_success() {
-    let mock_server = MockServer::start().await;
-    let api = setup_git_api(&mock_server).await;
+    let (mock_server, api) = setup_git_api().await;
 
     Mock::given(method("GET"))
         .and(path(
@@ -333,12 +217,13 @@ async fn test_download_pull_request_attachment_success() {
                 .append_header("content-type", "text/plain")
                 .append_header("content-disposition", "attachment; filename=\"test.txt\""),
         )
+        .expect(1)
         .mount(&mock_server)
         .await;
 
     let params = DownloadPullRequestAttachmentParams::new(
-        ProjectIdOrKey::from_str("TEST").expect("TEST is a valid project key"),
-        RepositoryIdOrName::from_str("test-repo").expect("test-repo is a valid repository name"),
+        project(),
+        repository(),
         PullRequestNumber::new(1),
         PullRequestAttachmentId::new(1),
     );
@@ -346,37 +231,36 @@ async fn test_download_pull_request_attachment_success() {
 
     let file = result.expect("download_pull_request_attachment should succeed");
     assert_eq!(file.bytes.as_ref(), b"test file content");
-    assert_eq!(file.filename, "test.txt".to_string());
+    assert_eq!(file.filename, "test.txt");
 }
 
 #[tokio::test]
 async fn test_get_repository_not_found() {
-    let mock_server = MockServer::start().await;
-    let api = setup_git_api(&mock_server).await;
+    let (mock_server, api) = setup_git_api().await;
 
     Mock::given(method("GET"))
         .and(path("/api/v2/projects/TEST/git/repositories/nonexistent"))
         .respond_with(
             ResponseTemplate::new(404)
-                .set_body_string(r#"{"errors": [{"message": "Repository not found"}]}"#),
+                .set_body_string(r#"{"errors": [{"code": 6, "message": "Repository not found"}]}"#),
         )
+        .expect(1)
         .mount(&mock_server)
         .await;
 
     let params = GetRepositoryParams::new(
-        ProjectIdOrKey::from_str("TEST").expect("TEST is a valid project key"),
+        project(),
         RepositoryIdOrName::from_str("nonexistent")
             .expect("nonexistent is a valid repository name"),
     );
     let result = api.get_repository(params).await;
 
-    assert!(result.is_err());
+    assert_api_error(&result.unwrap_err(), 404, 6, "Repository not found");
 }
 
 #[tokio::test]
 async fn test_get_pull_request_list_with_status_filter() {
-    let mock_server = MockServer::start().await;
-    let api = setup_git_api(&mock_server).await;
+    let (mock_server, api) = setup_git_api().await;
 
     Mock::given(method("GET"))
         .and(path(
@@ -384,24 +268,21 @@ async fn test_get_pull_request_list_with_status_filter() {
         ))
         .and(query_param("statusId[]", "1"))
         .respond_with(ResponseTemplate::new(200).set_body_string("[]"))
+        .expect(1)
         .mount(&mock_server)
         .await;
 
-    let params = GetPullRequestListParams::new(
-        ProjectIdOrKey::from_str("TEST").expect("TEST is a valid project key"),
-        RepositoryIdOrName::from_str("test-repo").expect("test-repo is a valid repository name"),
-    )
-    .status_ids(vec![StatusId::new(1)]);
+    let params =
+        GetPullRequestListParams::new(project(), repository()).status_ids(vec![StatusId::new(1)]);
 
     let result = api.get_pull_request_list(params).await;
     let pull_requests = result.expect("get_pull_request_list with status filter should succeed");
-    assert!(pull_requests.is_empty());
+    assert_eq!(pull_requests, []);
 }
 
 #[tokio::test]
 async fn test_get_pull_request_list_with_pagination() {
-    let mock_server = MockServer::start().await;
-    let api = setup_git_api(&mock_server).await;
+    let (mock_server, api) = setup_git_api().await;
 
     Mock::given(method("GET"))
         .and(path(
@@ -410,25 +291,22 @@ async fn test_get_pull_request_list_with_pagination() {
         .and(query_param("offset", "10"))
         .and(query_param("count", "20"))
         .respond_with(ResponseTemplate::new(200).set_body_string("[]"))
+        .expect(1)
         .mount(&mock_server)
         .await;
 
-    let params = GetPullRequestListParams::new(
-        ProjectIdOrKey::from_str("TEST").expect("TEST is a valid project key"),
-        RepositoryIdOrName::from_str("test-repo").expect("test-repo is a valid repository name"),
-    )
-    .offset(10)
-    .count(20);
+    let params = GetPullRequestListParams::new(project(), repository())
+        .offset(10)
+        .count(20);
 
     let result = api.get_pull_request_list(params).await;
     let pull_requests = result.expect("get_pull_request_list with pagination should succeed");
-    assert!(pull_requests.is_empty());
+    assert_eq!(pull_requests, []);
 }
 
 #[tokio::test]
 async fn test_get_pull_request_count_with_filters() {
-    let mock_server = MockServer::start().await;
-    let api = setup_git_api(&mock_server).await;
+    let (mock_server, api) = setup_git_api().await;
 
     Mock::given(method("GET"))
         .and(path(
@@ -437,15 +315,13 @@ async fn test_get_pull_request_count_with_filters() {
         .and(query_param("statusId[]", "1"))
         .and(query_param("assigneeId[]", "10"))
         .respond_with(ResponseTemplate::new(200).set_body_string(r#"{"count": 2}"#))
+        .expect(1)
         .mount(&mock_server)
         .await;
 
-    let params = GetPullRequestCountParams::new(
-        ProjectIdOrKey::from_str("TEST").expect("TEST is a valid project key"),
-        RepositoryIdOrName::from_str("test-repo").expect("test-repo is a valid repository name"),
-    )
-    .status_ids(vec![StatusId::new(1)])
-    .assignee_ids(vec![UserId::new(10)]);
+    let params = GetPullRequestCountParams::new(project(), repository())
+        .status_ids(vec![StatusId::new(1)])
+        .assignee_ids(vec![UserId::new(10)]);
 
     let result = api.get_pull_request_count(params).await;
     let count = result.expect("get_pull_request_count with filters should succeed");
@@ -454,8 +330,7 @@ async fn test_get_pull_request_count_with_filters() {
 
 #[tokio::test]
 async fn test_get_pull_request_comment_list_with_order() {
-    let mock_server = MockServer::start().await;
-    let api = setup_git_api(&mock_server).await;
+    let (mock_server, api) = setup_git_api().await;
 
     Mock::given(method("GET"))
         .and(path(
@@ -463,25 +338,22 @@ async fn test_get_pull_request_comment_list_with_order() {
         ))
         .and(query_param("order", "desc"))
         .respond_with(ResponseTemplate::new(200).set_body_string("[]"))
+        .expect(1)
         .mount(&mock_server)
         .await;
 
-    let params = GetPullRequestCommentListParams::new(
-        ProjectIdOrKey::from_str("TEST").expect("TEST is a valid project key"),
-        RepositoryIdOrName::from_str("test-repo").expect("test-repo is a valid repository name"),
-        PullRequestNumber::new(1),
-    )
-    .order(PrCommentOrder::Desc);
+    let params =
+        GetPullRequestCommentListParams::new(project(), repository(), PullRequestNumber::new(1))
+            .order(PrCommentOrder::Desc);
 
     let result = api.get_pull_request_comment_list(params).await;
     let comments = result.expect("get_pull_request_comment_list with order should succeed");
-    assert!(comments.is_empty());
+    assert_eq!(comments, []);
 }
 
 #[tokio::test]
 async fn test_get_pull_request_comment_list_with_pagination() {
-    let mock_server = MockServer::start().await;
-    let api = setup_git_api(&mock_server).await;
+    let (mock_server, api) = setup_git_api().await;
 
     Mock::given(method("GET"))
         .and(path(
@@ -491,19 +363,17 @@ async fn test_get_pull_request_comment_list_with_pagination() {
         .and(query_param("maxId", "15"))
         .and(query_param("count", "10"))
         .respond_with(ResponseTemplate::new(200).set_body_string("[]"))
+        .expect(1)
         .mount(&mock_server)
         .await;
 
-    let params = GetPullRequestCommentListParams::new(
-        ProjectIdOrKey::from_str("TEST").expect("TEST is a valid project key"),
-        RepositoryIdOrName::from_str("test-repo").expect("test-repo is a valid repository name"),
-        PullRequestNumber::new(1),
-    )
-    .min_id(5)
-    .max_id(15)
-    .count(10);
+    let params =
+        GetPullRequestCommentListParams::new(project(), repository(), PullRequestNumber::new(1))
+            .min_id(5)
+            .max_id(15)
+            .count(10);
 
     let result = api.get_pull_request_comment_list(params).await;
     let comments = result.expect("get_pull_request_comment_list with pagination should succeed");
-    assert!(comments.is_empty());
+    assert_eq!(comments, []);
 }

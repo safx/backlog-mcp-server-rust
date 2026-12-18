@@ -1,12 +1,11 @@
 use crate::models::PullRequestComment;
 use backlog_api_core::{HttpMethod, IntoRequest};
+use backlog_api_macros::ToFormParams;
 use backlog_core::{
     ProjectIdOrKey, RepositoryIdOrName,
     identifier::{PullRequestNumber, UserId},
 };
 use serde::Serialize;
-
-use backlog_api_macros::ToFormParams;
 
 pub type AddPullRequestCommentResponse = PullRequestComment;
 
@@ -51,9 +50,11 @@ impl IntoRequest for AddPullRequestCommentParams {
     }
 
     fn path(&self) -> String {
-        format!(
-            "/api/v2/projects/{}/git/repositories/{}/pullRequests/{}/comments",
-            self.project_id_or_key, self.repo_id_or_name, self.number
+        super::path::pull_request(
+            &self.project_id_or_key,
+            &self.repo_id_or_name,
+            self.number,
+            "/comments",
         )
     }
 

@@ -290,12 +290,10 @@ dependencies = [
  "backlog-client",
  "backlog-core",
  "chrono",
- "derive_builder",
  "schemars",
  "serde",
  "serde_json",
  "tokio",
- "url",
  "wiremock",
 ]
 

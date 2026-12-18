@@ -6,14 +6,11 @@ license.workspace = true
 
 [dependencies]
 serde = { workspace = true }
-serde_json = { workspace = true }
 chrono = { workspace = true }
 backlog-core = { path = "../backlog-core", features = ["schemars"] }
 backlog-api-core = { path = "../backlog-api-core", default-features = false }
 backlog-api-macros = { path = "../backlog-api-macros" }
 backlog-client = { path = "../backlog-client", optional = true }
-derive_builder = { workspace = true }
-url = { workspace = true }
 schemars = { workspace = true, optional = true }
 
 [features]
@@ -25,6 +22,6 @@ writable = ["backlog-client?/writable"]
 schemars = ["dep:schemars", "backlog-core/schemars"]
 
 [dev-dependencies]
-backlog-client = { path = "../backlog-client", features = ["test-utils"] }
+serde_json = { workspace = true }
 wiremock = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

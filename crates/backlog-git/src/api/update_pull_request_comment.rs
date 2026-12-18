@@ -45,9 +45,11 @@ impl IntoRequest for UpdatePullRequestCommentParams {
     }
 
     fn path(&self) -> String {
-        format!(
-            "/api/v2/projects/{}/git/repositories/{}/pullRequests/{}/comments/{}",
-            self.project_id_or_key, self.repo_id_or_name, self.number, self.comment_id
+        super::path::pull_request(
+            &self.project_id_or_key,
+            &self.repo_id_or_name,
+            self.number,
+            format_args!("/comments/{}", self.comment_id),
         )
     }
 

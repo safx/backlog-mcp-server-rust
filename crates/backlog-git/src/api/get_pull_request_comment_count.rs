@@ -27,9 +27,11 @@ impl GetPullRequestCommentCountParams {
 
 impl IntoRequest for GetPullRequestCommentCountParams {
     fn path(&self) -> String {
-        format!(
-            "/api/v2/projects/{}/git/repositories/{}/pullRequests/{}/comments/count",
-            self.project_id_or_key, self.repo_id_or_name, self.number
+        super::path::pull_request(
+            &self.project_id_or_key,
+            &self.repo_id_or_name,
+            self.number,
+            "/comments/count",
         )
     }
 }

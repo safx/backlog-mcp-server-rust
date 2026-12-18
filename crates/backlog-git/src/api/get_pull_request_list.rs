@@ -77,14 +77,10 @@ impl GetPullRequestListParams {
 
 impl IntoRequest for GetPullRequestListParams {
     fn path(&self) -> String {
-        format!(
-            "/api/v2/projects/{}/git/repositories/{}/pullRequests",
-            self.project_id_or_key, self.repo_id_or_name
-        )
+        super::path::pull_requests(&self.project_id_or_key, &self.repo_id_or_name, "")
     }
 
     fn to_query(&self) -> impl Serialize {
-        let params: Vec<(String, String)> = self.into();
-        params
+        self.to_form()
     }
 }

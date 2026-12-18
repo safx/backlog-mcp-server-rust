@@ -24,9 +24,6 @@ impl GetRepositoryParams {
 
 impl IntoRequest for GetRepositoryParams {
     fn path(&self) -> String {
-        format!(
-            "/api/v2/projects/{}/git/repositories/{}",
-            self.project_id_or_key, self.repo_id_or_name
-        )
+        super::path::repository(&self.project_id_or_key, &self.repo_id_or_name, "")
     }
 }

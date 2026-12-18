@@ -1,15 +1,14 @@
 //! Data models for Backlog Git and Pull Request entities.
 
-use backlog_core::Error as CoreError;
 use backlog_core::{
-    User,
+    Error as CoreError, User,
     identifier::{
         IssueId, NotificationId, ProjectId, PullRequestAttachmentId, PullRequestCommentId,
         PullRequestId, PullRequestNumber, RepositoryId, StarId,
     },
 };
 use chrono::{DateTime, Utc};
-use serde::{Deserialize, Serialize}; // Assuming User is defined in backlog-core and public, and implements Serialize, JsonSchema
+use serde::{Deserialize, Serialize};
 use std::{fmt, str::FromStr};
 
 #[cfg(feature = "schemars")]
@@ -28,7 +27,7 @@ pub struct Repository {
     /// The description of the repository.
     pub description: Option<String>,
     /// The hook URL for the repository.
-    pub hook_url: Option<String>, // Note: Nulab's API might use "nulabAccount" specific URLs
+    pub hook_url: Option<String>,
     /// The HTTP URL for cloning the repository.
     pub http_url: Option<String>,
     /// The SSH URL for cloning the repository.
@@ -90,8 +89,6 @@ pub struct PullRequest {
     pub updated_user: Option<User>,
     /// The timestamp of when the pull request was last updated.
     pub updated: Option<DateTime<Utc>>,
-    // attachments: Vec<Attachment>, // Define Attachment if needed
-    // stars: Vec<Star>, // Define Star if needed
 }
 
 /// Represents the status of a Pull Request.
@@ -110,7 +107,6 @@ pub struct PullRequestStatus {
 pub struct IssueLink {
     /// The ID of the linked issue.
     pub id: IssueId,
-    // Add more fields if the API provides them, like issueKey, summary
 }
 
 /// Represents an attachment associated with a pull request.
@@ -175,6 +171,7 @@ pub struct PullRequestComment {
     pub notifications: Vec<Notification>,
 }
 
+/// Sort order for pull request comments. Parsing accepts either case.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PrCommentOrder {
@@ -185,8 +182,8 @@ pub enum PrCommentOrder {
 impl fmt::Display for PrCommentOrder {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            PrCommentOrder::Asc => write!(f, "asc"),
-            PrCommentOrder::Desc => write!(f, "desc"),
+            Self::Asc => f.write_str("asc"),
+            Self::Desc => f.write_str("desc"),
         }
     }
 }
@@ -194,13 +191,18 @@ impl fmt::Display for PrCommentOrder {
 impl FromStr for PrCommentOrder {
     type Err = CoreError;
 
+    /// # Errors
+    ///
+    /// Returns [`CoreError::InvalidParameter`] for values other than `asc` or `desc`.
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s.to_lowercase().as_str() {
-            "asc" => Ok(PrCommentOrder::Asc),
-            "desc" => Ok(PrCommentOrder::Desc),
-            _ => Err(CoreError::InvalidParameter(format!(
+        if s.eq_ignore_ascii_case("asc") {
+            Ok(Self::Asc)
+        } else if s.eq_ignore_ascii_case("desc") {
+            Ok(Self::Desc)
+        } else {
+            Err(CoreError::InvalidParameter(format!(
                 "Invalid pull request comment order: '{s}'. Must be 'asc' or 'desc'."
-            ))),
+            )))
         }
     }
 }
@@ -255,14 +257,16 @@ mod tests {
 
     #[test]
     fn test_pr_comment_order_from_str_invalid() {
-        let result = PrCommentOrder::from_str("invalid");
-        assert!(result.is_err());
-
-        let result = PrCommentOrder::from_str("");
-        assert!(result.is_err());
-
-        let result = PrCommentOrder::from_str("ascending");
-        assert!(result.is_err());
+        for input in ["invalid", "", "ascending", " desc ", "ＤＥＳＣ"] {
+            let error = PrCommentOrder::from_str(input).unwrap_err();
+            let CoreError::InvalidParameter(message) = error else {
+                panic!("unexpected comment order error: {error:?}");
+            };
+            assert_eq!(
+                message,
+                format!("Invalid pull request comment order: '{input}'. Must be 'asc' or 'desc'.")
+            );
+        }
     }
 
     #[test]

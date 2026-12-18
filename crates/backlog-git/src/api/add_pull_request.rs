@@ -1,12 +1,11 @@
 use crate::models::PullRequest;
 use backlog_api_core::{HttpMethod, IntoRequest};
+use backlog_api_macros::ToFormParams;
 use backlog_core::{
     ProjectIdOrKey, RepositoryIdOrName,
     identifier::{AttachmentId, IssueId, UserId},
 };
 use serde::Serialize;
-
-use backlog_api_macros::ToFormParams;
 
 pub type AddPullRequestResponse = PullRequest;
 
@@ -20,9 +19,7 @@ pub struct AddPullRequestParams {
     pub description: String,
     pub base: String,
     pub branch: String,
-    #[form(name = "issueId")]
     pub issue_id: Option<IssueId>,
-    #[form(name = "assigneeId")]
     pub assignee_id: Option<UserId>,
     #[form(array, name = "notifiedUserId")]
     pub notified_user_ids: Option<Vec<UserId>>,
@@ -80,10 +77,7 @@ impl IntoRequest for AddPullRequestParams {
     }
 
     fn path(&self) -> String {
-        format!(
-            "/api/v2/projects/{}/git/repositories/{}/pullRequests",
-            self.project_id_or_key, self.repo_id_or_name
-        )
+        super::path::pull_requests(&self.project_id_or_key, &self.repo_id_or_name, "")
     }
 
     fn to_form(&self) -> impl Serialize {
