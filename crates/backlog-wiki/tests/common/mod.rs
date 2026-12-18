@@ -1,11 +1,11 @@
-use backlog_client::test_utils::setup_client;
+use backlog_client::Client;
 use backlog_wiki::WikiApi;
 use wiremock::MockServer;
 
-/// Common test setup function
-pub async fn setup_wiki_api(mock_server: &MockServer) -> WikiApi {
-    let client = setup_client(mock_server).await;
-    WikiApi::new(client)
+pub async fn setup_wiki_api() -> (MockServer, WikiApi) {
+    let server = MockServer::start().await;
+    let client = Client::new(&server.uri()).expect("valid mock server URL");
+    (server, WikiApi::new(client))
 }
 
 /// Common imports for tests
@@ -134,7 +134,7 @@ pub fn create_mock_wiki_history(
     let created_time = Utc
         .with_ymd_and_hms(2024, 1, 1, 12, 0, 0)
         .unwrap()
-        .checked_add_signed(chrono::Duration::hours(version as i64))
+        .checked_add_signed(chrono::Duration::hours(i64::from(version)))
         .unwrap();
 
     WikiHistory {

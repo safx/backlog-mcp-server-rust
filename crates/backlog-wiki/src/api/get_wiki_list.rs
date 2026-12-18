@@ -5,7 +5,7 @@ use serde::Serialize;
 
 pub type GetWikiListResponse = Vec<Wiki>;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GetWikiListParams {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -16,10 +16,7 @@ pub struct GetWikiListParams {
 
 impl GetWikiListParams {
     pub fn new() -> Self {
-        Self {
-            project_id_or_key: None,
-            keyword: None,
-        }
+        Self::default()
     }
 
     pub fn project_id_or_key(mut self, project_id_or_key: impl Into<ProjectIdOrKey>) -> Self {
@@ -33,15 +30,9 @@ impl GetWikiListParams {
     }
 }
 
-impl Default for GetWikiListParams {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl IntoRequest for GetWikiListParams {
     fn path(&self) -> String {
-        "/api/v2/wikis".to_string()
+        super::path::WIKIS.to_owned()
     }
 
     fn to_query(&self) -> impl Serialize {

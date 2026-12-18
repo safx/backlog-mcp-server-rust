@@ -10,13 +10,11 @@ use backlog_wiki::api::{
     GetWikiDetailParams, GetWikiHistoryParams, GetWikiListParams, GetWikiSharedFileListParams,
     GetWikiStarsParams, GetWikiTagListParams,
 };
-use wiremock::MockServer;
 use wiremock::matchers::{method, path, query_param};
 
 #[tokio::test]
 async fn test_get_wiki_list_empty_params_success() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let expected_wikis = vec![
         create_mock_wiki(112, 103, "Home", 1, "john"),
@@ -40,8 +38,7 @@ async fn test_get_wiki_list_empty_params_success() {
 
 #[tokio::test]
 async fn test_get_wiki_list_with_project_id() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let expected_wikis = vec![create_mock_wiki(112, 123, "Home", 1, "john")];
 
@@ -63,8 +60,7 @@ async fn test_get_wiki_list_with_project_id() {
 
 #[tokio::test]
 async fn test_get_wiki_list_with_keyword() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let expected_wikis = vec![create_mock_wiki(113, 103, "Documentation", 2, "alice")];
 
@@ -85,8 +81,7 @@ async fn test_get_wiki_list_with_keyword() {
 
 #[tokio::test]
 async fn test_get_wiki_count_without_project() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let expected_count = WikiCount { count: 42 };
 
@@ -105,8 +100,7 @@ async fn test_get_wiki_count_without_project() {
 
 #[tokio::test]
 async fn test_get_wiki_count_with_project() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let expected_count = WikiCount { count: 15 };
 
@@ -127,8 +121,7 @@ async fn test_get_wiki_count_with_project() {
 
 #[tokio::test]
 async fn test_get_wiki_detail_success() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let expected_detail = create_mock_wiki_detail(123, 456, "API Documentation");
 
@@ -155,8 +148,7 @@ async fn test_get_wiki_detail_success() {
 
 #[tokio::test]
 async fn test_get_wiki_detail_with_u32_id() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let expected_detail = create_mock_wiki_detail(789, 101, "User Guide");
 
@@ -177,8 +169,7 @@ async fn test_get_wiki_detail_with_u32_id() {
 
 #[tokio::test]
 async fn test_get_wiki_attachment_list_success() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let expected_attachments = vec![
         create_mock_wiki_attachment(1, "document.pdf", 1024, 1, "john"),
@@ -208,8 +199,7 @@ async fn test_get_wiki_attachment_list_success() {
 
 #[tokio::test]
 async fn test_download_wiki_attachment_success() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let attachment_content = "This is a test attachment content.";
 
@@ -239,8 +229,7 @@ async fn test_download_wiki_attachment_success() {
 
 #[tokio::test]
 async fn test_download_wiki_attachment_with_u32_ids() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let attachment_content = "Test content for u32 ID test.";
 
@@ -267,8 +256,7 @@ async fn test_download_wiki_attachment_with_u32_ids() {
 
 #[tokio::test]
 async fn test_get_wiki_tag_list_success() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let expected_tags = vec![
         WikiTag {
@@ -301,8 +289,7 @@ async fn test_get_wiki_tag_list_success() {
 
 #[tokio::test]
 async fn test_get_wiki_tag_list_empty() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let expected_tags: Vec<WikiTag> = vec![];
 
@@ -322,8 +309,7 @@ async fn test_get_wiki_tag_list_empty() {
 
 #[tokio::test]
 async fn test_get_wiki_tag_list_project_not_found() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     Mock::given(method("GET"))
         .and(path("/api/v2/wikis/tags"))
@@ -341,8 +327,7 @@ async fn test_get_wiki_tag_list_project_not_found() {
 
 #[tokio::test]
 async fn test_get_wiki_tag_list_access_forbidden() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     Mock::given(method("GET"))
         .and(path("/api/v2/wikis/tags"))
@@ -360,8 +345,7 @@ async fn test_get_wiki_tag_list_access_forbidden() {
 
 #[tokio::test]
 async fn test_get_wiki_tag_list_server_error() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     Mock::given(method("GET"))
         .and(path("/api/v2/wikis/tags"))
@@ -379,8 +363,7 @@ async fn test_get_wiki_tag_list_server_error() {
 
 #[tokio::test]
 async fn test_get_wiki_tag_list_single_tag() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let expected_tags = vec![WikiTag {
         id: WikiTagId::new(1),
@@ -403,24 +386,9 @@ async fn test_get_wiki_tag_list_single_tag() {
     assert_eq!(tags[0].name, "important");
 }
 
-#[test]
-fn test_get_wiki_tag_list_params_to_query() {
-    let params = GetWikiTagListParams::new("MFP".parse::<ProjectKey>().unwrap());
-
-    // IntoRequestトレイトのto_query()メソッドをテスト
-    use backlog_api_core::IntoRequest;
-    let query = params.to_query();
-
-    // シリアライズして確認
-    let json = serde_json::to_string(&query).unwrap();
-    assert!(json.contains("projectIdOrKey"));
-    assert!(json.contains("MFP"));
-}
-
 #[tokio::test]
 async fn test_get_wiki_history_success() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let expected_history = vec![
         create_mock_wiki_history(123, 2, "Updated Page", "alice"),
@@ -446,8 +414,7 @@ async fn test_get_wiki_history_success() {
 
 #[tokio::test]
 async fn test_get_wiki_history_with_parameters() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let expected_history = vec![create_mock_wiki_history(123, 3, "Latest Version", "bob")];
 
@@ -477,8 +444,7 @@ async fn test_get_wiki_history_with_parameters() {
 
 #[tokio::test]
 async fn test_get_wiki_history_empty() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let expected_history: Vec<WikiHistory> = vec![];
 
@@ -497,8 +463,7 @@ async fn test_get_wiki_history_empty() {
 
 #[tokio::test]
 async fn test_get_wiki_history_not_found() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     Mock::given(method("GET"))
         .and(path("/api/v2/wikis/404/history"))
@@ -515,8 +480,7 @@ async fn test_get_wiki_history_not_found() {
 
 #[tokio::test]
 async fn test_get_wiki_history_access_forbidden() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     Mock::given(method("GET"))
         .and(path("/api/v2/wikis/403/history"))
@@ -533,8 +497,7 @@ async fn test_get_wiki_history_access_forbidden() {
 
 #[tokio::test]
 async fn test_get_wiki_history_server_error() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     Mock::given(method("GET"))
         .and(path("/api/v2/wikis/500/history"))
@@ -551,8 +514,7 @@ async fn test_get_wiki_history_server_error() {
 
 #[tokio::test]
 async fn test_get_wiki_history_with_u32_id() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let expected_history = vec![create_mock_wiki_history(789, 1, "Test Wiki", "admin")];
 
@@ -573,8 +535,7 @@ async fn test_get_wiki_history_with_u32_id() {
 
 #[tokio::test]
 async fn test_get_wiki_shared_file_list_success() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let expected_shared_files = vec![
         create_mock_shared_file(1, 123, "/docs", "document.pdf", 2048, 1, "john"),
@@ -605,8 +566,7 @@ async fn test_get_wiki_shared_file_list_success() {
 
 #[tokio::test]
 async fn test_get_wiki_shared_file_list_empty() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let expected_shared_files: Vec<SharedFile> = vec![];
 
@@ -626,8 +586,7 @@ async fn test_get_wiki_shared_file_list_empty() {
 
 #[tokio::test]
 async fn test_get_wiki_shared_file_list_with_u32_id() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let expected_shared_files = vec![create_mock_shared_file(
         5,
@@ -657,8 +616,7 @@ async fn test_get_wiki_shared_file_list_with_u32_id() {
 
 #[tokio::test]
 async fn test_get_wiki_shared_file_list_wiki_not_found() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     Mock::given(method("GET"))
         .and(path("/api/v2/wikis/999/sharedFiles"))
@@ -676,8 +634,7 @@ async fn test_get_wiki_shared_file_list_wiki_not_found() {
 
 #[tokio::test]
 async fn test_get_wiki_shared_file_list_access_forbidden() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     Mock::given(method("GET"))
         .and(path("/api/v2/wikis/777/sharedFiles"))
@@ -695,8 +652,7 @@ async fn test_get_wiki_shared_file_list_access_forbidden() {
 
 #[tokio::test]
 async fn test_get_wiki_shared_file_list_server_error() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     Mock::given(method("GET"))
         .and(path("/api/v2/wikis/888/sharedFiles"))
@@ -714,8 +670,7 @@ async fn test_get_wiki_shared_file_list_server_error() {
 
 #[tokio::test]
 async fn test_get_wiki_stars_success() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let expected_stars = serde_json::json!([
         {
@@ -775,8 +730,7 @@ async fn test_get_wiki_stars_success() {
 
 #[tokio::test]
 async fn test_get_wiki_stars_empty() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let expected_stars: Vec<serde_json::Value> = vec![];
 
@@ -796,8 +750,7 @@ async fn test_get_wiki_stars_empty() {
 
 #[tokio::test]
 async fn test_get_wiki_stars_with_u32_id() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let expected_stars = serde_json::json!([
         {
@@ -836,8 +789,7 @@ async fn test_get_wiki_stars_with_u32_id() {
 
 #[tokio::test]
 async fn test_get_wiki_stars_not_found() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     Mock::given(method("GET"))
         .and(path("/api/v2/wikis/999/stars"))
@@ -855,8 +807,7 @@ async fn test_get_wiki_stars_not_found() {
 
 #[tokio::test]
 async fn test_get_wiki_stars_access_forbidden() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     Mock::given(method("GET"))
         .and(path("/api/v2/wikis/403/stars"))

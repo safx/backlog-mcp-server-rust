@@ -1,3 +1,4 @@
+use super::path::WIKIS;
 use crate::models::WikiTag;
 use backlog_api_core::IntoRequest;
 use backlog_core::ProjectIdOrKey;
@@ -25,7 +26,7 @@ impl GetWikiTagListParams {
 
 impl IntoRequest for GetWikiTagListParams {
     fn path(&self) -> String {
-        "/api/v2/wikis/tags".to_string()
+        format!("{WIKIS}/tags")
     }
 
     fn to_query(&self) -> impl Serialize {

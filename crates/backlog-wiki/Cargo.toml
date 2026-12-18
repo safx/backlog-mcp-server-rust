@@ -20,12 +20,11 @@ backlog-domain-models = { path = "../backlog-domain-models" }
 backlog-file = { path = "../backlog-file", default-features = false }
 backlog-client = { path = "../backlog-client", optional = true }
 serde = { workspace = true }
-serde_json = { workspace = true }
 chrono = { workspace = true }
 derive_builder = { workspace = true }
 schemars = { workspace = true, optional = true }
 
 [dev-dependencies]
+serde_json = { workspace = true }
 tokio = { workspace = true }
 wiremock = { workspace = true }
-backlog-client = { path = "../backlog-client", features = ["test-utils"] }

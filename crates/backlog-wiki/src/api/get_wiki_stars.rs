@@ -2,6 +2,7 @@ use backlog_api_core::IntoRequest;
 use backlog_core::identifier::WikiId;
 use backlog_domain_models::Star;
 use serde::Serialize;
+use std::collections::BTreeMap;
 
 /// Parameters for getting wiki page stars.
 ///
@@ -28,12 +29,12 @@ impl GetWikiStarsParams {
 
 impl IntoRequest for GetWikiStarsParams {
     fn path(&self) -> String {
-        format!("/api/v2/wikis/{}/stars", self.wiki_id)
+        super::path::page(self.wiki_id, "/stars")
     }
 
     fn to_query(&self) -> impl Serialize {
-        // No query parameters for this endpoint
-        std::collections::HashMap::<String, String>::new()
+        // Preserve the empty JSON object without initializing a hash seed.
+        BTreeMap::<String, String>::new()
     }
 }
 
@@ -68,7 +69,7 @@ mod tests {
         let test_cases = vec![
             (1u32, "/api/v2/wikis/1/stars"),
             (999u32, "/api/v2/wikis/999/stars"),
-            (1234567890u32, "/api/v2/wikis/1234567890/stars"),
+            (1_234_567_890_u32, "/api/v2/wikis/1234567890/stars"),
         ];
 
         for (id, expected_path) in test_cases {

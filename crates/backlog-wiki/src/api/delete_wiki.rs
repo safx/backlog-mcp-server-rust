@@ -1,5 +1,4 @@
 use crate::models::WikiDetail;
-/// Corresponds to `DELETE /api/v2/wikis/:wikiId`.
 use backlog_api_core::{HttpMethod, IntoRequest};
 use backlog_core::identifier::WikiId;
 use serde::Serialize;
@@ -8,14 +7,14 @@ use serde::Serialize;
 pub type DeleteWikiResponse = WikiDetail;
 
 /// Parameters for deleting a wiki page.
-#[cfg(feature = "writable")]
+///
+/// Corresponds to `DELETE /api/v2/wikis/:wikiId`.
 #[derive(Debug, Clone)]
 pub struct DeleteWikiParams {
     pub wiki_id: WikiId,
     pub mail_notify: Option<bool>,
 }
 
-#[cfg(feature = "writable")]
 impl DeleteWikiParams {
     /// Creates a new instance of `DeleteWikiParams` with required parameters.
     pub fn new(wiki_id: WikiId) -> Self {
@@ -32,14 +31,13 @@ impl DeleteWikiParams {
     }
 }
 
-#[cfg(feature = "writable")]
 impl IntoRequest for DeleteWikiParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Delete
     }
 
     fn path(&self) -> String {
-        format!("/api/v2/wikis/{}", self.wiki_id)
+        super::path::page(self.wiki_id, "")
     }
 
     fn to_form(&self) -> impl Serialize {

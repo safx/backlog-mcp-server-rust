@@ -22,6 +22,6 @@ impl GetWikiSharedFileListParams {
 
 impl IntoRequest for GetWikiSharedFileListParams {
     fn path(&self) -> String {
-        format!("/api/v2/wikis/{}/sharedFiles", self.wiki_id)
+        super::path::shared_files(self.wiki_id, "")
     }
 }

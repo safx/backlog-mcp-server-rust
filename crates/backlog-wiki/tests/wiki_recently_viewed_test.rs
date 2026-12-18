@@ -3,15 +3,14 @@
 use backlog_wiki::GetRecentlyViewedWikisParamsBuilder;
 use serde_json::json;
 use wiremock::matchers::{method, path, query_param};
-use wiremock::{Mock, MockServer, ResponseTemplate};
+use wiremock::{Mock, ResponseTemplate};
 
 mod common;
 use common::{Identifier, setup_wiki_api};
 
 #[tokio::test]
 async fn test_get_recently_viewed_wikis_no_params() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let response_body = json!([
         {
@@ -100,8 +99,7 @@ async fn test_get_recently_viewed_wikis_no_params() {
 
 #[tokio::test]
 async fn test_get_recently_viewed_wikis_with_order_asc() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let response_body = json!([
         {
@@ -154,8 +152,7 @@ async fn test_get_recently_viewed_wikis_with_order_asc() {
 
 #[tokio::test]
 async fn test_get_recently_viewed_wikis_with_pagination() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let response_body = json!([
         {
@@ -210,8 +207,7 @@ async fn test_get_recently_viewed_wikis_with_pagination() {
 
 #[tokio::test]
 async fn test_get_recently_viewed_wikis_with_all_params() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let response_body = json!([]);
 
@@ -239,8 +235,7 @@ async fn test_get_recently_viewed_wikis_with_all_params() {
 
 #[tokio::test]
 async fn test_get_recently_viewed_wikis_server_error() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     Mock::given(method("GET"))
         .and(path("/api/v2/users/myself/recentlyViewedWikis"))
@@ -258,8 +253,7 @@ async fn test_get_recently_viewed_wikis_server_error() {
 
 #[tokio::test]
 async fn test_get_recently_viewed_wikis_unauthorized() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let error_body = json!({
         "errors": [
@@ -287,8 +281,7 @@ async fn test_get_recently_viewed_wikis_unauthorized() {
 
 #[tokio::test]
 async fn test_get_recently_viewed_wikis_empty_result() {
-    let mock_server = MockServer::start().await;
-    let wiki_api = setup_wiki_api(&mock_server).await;
+    let (mock_server, wiki_api) = setup_wiki_api().await;
 
     let response_body = json!([]);
 

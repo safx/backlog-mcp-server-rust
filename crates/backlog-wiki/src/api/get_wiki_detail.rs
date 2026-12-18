@@ -1,6 +1,6 @@
 use crate::models::WikiDetail;
 use backlog_api_core::IntoRequest;
-use backlog_core::identifier::{Identifier, WikiId};
+use backlog_core::identifier::WikiId;
 
 pub type GetWikiDetailResponse = WikiDetail;
 
@@ -19,6 +19,6 @@ impl GetWikiDetailParams {
 
 impl IntoRequest for GetWikiDetailParams {
     fn path(&self) -> String {
-        format!("/api/v2/wikis/{}", self.wiki_id.value())
+        super::path::page(self.wiki_id, "")
     }
 }

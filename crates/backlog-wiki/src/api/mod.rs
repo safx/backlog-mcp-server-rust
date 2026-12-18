@@ -8,6 +8,7 @@ mod get_wiki_list;
 mod get_wiki_shared_file_list;
 mod get_wiki_stars;
 mod get_wiki_tag_list;
+mod path;
 #[cfg(feature = "client")]
 mod wiki_api;
 

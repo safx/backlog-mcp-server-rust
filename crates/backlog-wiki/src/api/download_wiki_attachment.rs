@@ -1,5 +1,5 @@
 use backlog_api_core::IntoDownloadRequest;
-use backlog_core::identifier::{Identifier, WikiAttachmentId, WikiId};
+use backlog_core::identifier::{WikiAttachmentId, WikiId};
 
 #[derive(Debug, Clone)]
 pub struct DownloadWikiAttachmentParams {
@@ -18,10 +18,6 @@ impl DownloadWikiAttachmentParams {
 
 impl IntoDownloadRequest for DownloadWikiAttachmentParams {
     fn path(&self) -> String {
-        format!(
-            "/api/v2/wikis/{}/attachments/{}",
-            self.wiki_id.value(),
-            self.attachment_id.value()
-        )
+        super::path::attachment(self.wiki_id, self.attachment_id)
     }
 }

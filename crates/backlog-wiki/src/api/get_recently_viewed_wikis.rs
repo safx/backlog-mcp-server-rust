@@ -37,11 +37,10 @@ pub struct GetRecentlyViewedWikisParams {
 
 impl IntoRequest for GetRecentlyViewedWikisParams {
     fn path(&self) -> String {
-        "/api/v2/users/myself/recentlyViewedWikis".to_string()
+        super::path::RECENTLY_VIEWED.to_owned()
     }
 
     fn to_query(&self) -> impl Serialize {
-        let params: Vec<(String, String)> = self.into();
-        params
+        Self::to_form(self)
     }
 }

@@ -1,26 +1,23 @@
 use crate::models::WikiDetail;
-/// Corresponds to `POST /api/v2/wikis`.
 use backlog_api_core::{HttpMethod, IntoRequest};
-use backlog_api_macros::ToFormParams;
 use backlog_core::identifier::ProjectId;
 use serde::Serialize;
+use std::borrow::Cow;
 
 /// Type alias for the response of `add_wiki` API.
 pub type AddWikiResponse = WikiDetail;
 
 /// Parameters for adding a new wiki page.
-#[cfg(feature = "writable")]
-#[derive(Debug, Clone, ToFormParams)]
+///
+/// Corresponds to `POST /api/v2/wikis`.
+#[derive(Debug, Clone)]
 pub struct AddWikiParams {
-    #[form(skip)]
     pub project_id: ProjectId,
     pub name: String,
     pub content: String,
-    #[form(name = "mailNotify")]
     pub mail_notify: Option<bool>,
 }
 
-#[cfg(feature = "writable")]
 impl AddWikiParams {
     /// Creates a new instance of `AddWikiParams` with required parameters.
     pub fn new(project_id: ProjectId, name: impl Into<String>, content: impl Into<String>) -> Self {
@@ -37,21 +34,46 @@ impl AddWikiParams {
         self.mail_notify = Some(mail_notify);
         self
     }
+
+    fn page_fields(&self) -> impl Iterator<Item = (&'static str, &str)> {
+        let notify = self
+            .mail_notify
+            .map(|enabled| ("mailNotify", if enabled { "true" } else { "false" }));
+        [
+            ("name", self.name.as_str()),
+            ("content", self.content.as_str()),
+        ]
+        .into_iter()
+        .chain(notify)
+    }
+
+    /// Returns the unescaped page fields. Only the HTTP request appends `projectId`.
+    pub fn to_form(&self) -> Vec<(String, String)> {
+        self.page_fields()
+            .map(|(key, value)| (key.to_owned(), value.to_owned()))
+            .collect()
+    }
 }
 
-#[cfg(feature = "writable")]
+impl From<&AddWikiParams> for Vec<(String, String)> {
+    fn from(params: &AddWikiParams) -> Self {
+        params.to_form()
+    }
+}
+
 impl IntoRequest for AddWikiParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Post
     }
 
     fn path(&self) -> String {
-        "/api/v2/wikis".to_string()
+        super::path::WIKIS.to_owned()
     }
 
     fn to_form(&self) -> impl Serialize {
-        let mut params: Vec<(String, String)> = self.into();
-        params.push(("projectId".to_string(), self.project_id.to_string()));
-        params
+        self.page_fields()
+            .map(|(key, value)| (key, Cow::Borrowed(value)))
+            .chain([("projectId", Cow::Owned(self.project_id.to_string()))])
+            .collect::<Vec<_>>()
     }
 }

@@ -1,6 +1,7 @@
-#![cfg(feature = "client")]
+#![cfg(all(feature = "client", feature = "writable"))]
 
-#[cfg(feature = "writable")]
+mod common;
+
 mod writable_tests {
     use super::common::*;
     use backlog_core::identifier::{AttachmentId, SharedFileId, WikiAttachmentId, WikiId};
@@ -9,23 +10,21 @@ mod writable_tests {
         DeleteWikiAttachmentParams, DeleteWikiParams, LinkSharedFilesToWikiParams,
         UnlinkSharedFileFromWikiParams, UpdateWikiParams,
     };
-    use wiremock::MockServer;
-    use wiremock::matchers::{body_string_contains, header, method, path};
+    use wiremock::matchers::{body_string, header, method, path};
     use wiremock::{Mock, ResponseTemplate};
 
     #[tokio::test]
     async fn test_update_wiki_success_with_all_params() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         let expected_detail = create_mock_wiki_detail(123, 456, "Updated Wiki Title");
 
         Mock::given(method("PATCH"))
             .and(path("/api/v2/wikis/123"))
             .and(header("Content-Type", "application/x-www-form-urlencoded"))
-            .and(body_string_contains("name=Updated+Wiki+Title"))
-            .and(body_string_contains("content=Updated+wiki+content"))
-            .and(body_string_contains("mailNotify=true"))
+            .and(body_string(
+                "name=Updated+Wiki+Title&content=Updated+wiki+content&mailNotify=true",
+            ))
             .respond_with(ResponseTemplate::new(200).set_body_json(&expected_detail))
             .mount(&mock_server)
             .await;
@@ -44,15 +43,14 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_update_wiki_success_with_name_only() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         let expected_detail = create_mock_wiki_detail(456, 789, "New Title Only");
 
         Mock::given(method("PATCH"))
             .and(path("/api/v2/wikis/456"))
             .and(header("Content-Type", "application/x-www-form-urlencoded"))
-            .and(body_string_contains("name=New+Title+Only"))
+            .and(body_string("name=New+Title+Only"))
             .respond_with(ResponseTemplate::new(200).set_body_json(&expected_detail))
             .mount(&mock_server)
             .await;
@@ -67,15 +65,14 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_update_wiki_success_with_content_only() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         let expected_detail = create_mock_wiki_detail(789, 123, "Original Title");
 
         Mock::given(method("PATCH"))
             .and(path("/api/v2/wikis/789"))
             .and(header("Content-Type", "application/x-www-form-urlencoded"))
-            .and(body_string_contains("content=New+content+here"))
+            .and(body_string("content=New+content+here"))
             .respond_with(ResponseTemplate::new(200).set_body_json(&expected_detail))
             .mount(&mock_server)
             .await;
@@ -88,15 +85,14 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_update_wiki_success_with_mail_notify_false() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         let expected_detail = create_mock_wiki_detail(111, 222, "Test Wiki");
 
         Mock::given(method("PATCH"))
             .and(path("/api/v2/wikis/111"))
             .and(header("Content-Type", "application/x-www-form-urlencoded"))
-            .and(body_string_contains("mailNotify=false"))
+            .and(body_string("mailNotify=false"))
             .respond_with(ResponseTemplate::new(200).set_body_json(&expected_detail))
             .mount(&mock_server)
             .await;
@@ -109,8 +105,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_update_wiki_not_found() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("PATCH"))
             .and(path("/api/v2/wikis/404"))
@@ -126,8 +121,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_update_wiki_unauthorized() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("PATCH"))
             .and(path("/api/v2/wikis/403"))
@@ -143,8 +137,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_update_wiki_server_error() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("PATCH"))
             .and(path("/api/v2/wikis/500"))
@@ -160,14 +153,14 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_update_wiki_empty_params() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         let expected_detail = create_mock_wiki_detail(555, 666, "Unchanged");
 
         Mock::given(method("PATCH"))
             .and(path("/api/v2/wikis/555"))
             .and(header("Content-Type", "application/x-www-form-urlencoded"))
+            .and(body_string(""))
             .respond_with(ResponseTemplate::new(200).set_body_json(&expected_detail))
             .mount(&mock_server)
             .await;
@@ -181,18 +174,16 @@ mod writable_tests {
     // Tests for add_wiki functionality
     #[tokio::test]
     async fn test_add_wiki_success_with_all_params() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         let expected_detail = create_mock_wiki_detail(789, 123, "New Wiki Page");
 
         Mock::given(method("POST"))
             .and(path("/api/v2/wikis"))
             .and(header("Content-Type", "application/x-www-form-urlencoded"))
-            .and(body_string_contains("projectId=123"))
-            .and(body_string_contains("name=New+Wiki+Page"))
-            .and(body_string_contains("content=This+is+new+wiki+content"))
-            .and(body_string_contains("mailNotify=true"))
+            .and(body_string(
+                "name=New+Wiki+Page&content=This+is+new+wiki+content&mailNotify=true&projectId=123",
+            ))
             .respond_with(ResponseTemplate::new(201).set_body_json(&expected_detail))
             .mount(&mock_server)
             .await;
@@ -213,17 +204,16 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_add_wiki_success_minimal_params() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         let expected_detail = create_mock_wiki_detail(456, 789, "Minimal Wiki");
 
         Mock::given(method("POST"))
             .and(path("/api/v2/wikis"))
             .and(header("Content-Type", "application/x-www-form-urlencoded"))
-            .and(body_string_contains("projectId=789"))
-            .and(body_string_contains("name=Minimal+Wiki"))
-            .and(body_string_contains("content=Basic+content"))
+            .and(body_string(
+                "name=Minimal+Wiki&content=Basic+content&projectId=789",
+            ))
             .respond_with(ResponseTemplate::new(201).set_body_json(&expected_detail))
             .mount(&mock_server)
             .await;
@@ -238,18 +228,14 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_add_wiki_success_with_mail_notify_false() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         let expected_detail = create_mock_wiki_detail(111, 222, "No Notify Wiki");
 
         Mock::given(method("POST"))
             .and(path("/api/v2/wikis"))
             .and(header("Content-Type", "application/x-www-form-urlencoded"))
-            .and(body_string_contains("projectId=222"))
-            .and(body_string_contains("name=No+Notify+Wiki"))
-            .and(body_string_contains("content=Content+without+notification"))
-            .and(body_string_contains("mailNotify=false"))
+            .and(body_string("name=No+Notify+Wiki&content=Content+without+notification&mailNotify=false&projectId=222"))
             .respond_with(ResponseTemplate::new(201).set_body_json(&expected_detail))
             .mount(&mock_server)
             .await;
@@ -267,8 +253,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_add_wiki_bad_request() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("POST"))
             .and(path("/api/v2/wikis"))
@@ -284,8 +269,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_add_wiki_unauthorized() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("POST"))
             .and(path("/api/v2/wikis"))
@@ -301,8 +285,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_add_wiki_project_not_found() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("POST"))
             .and(path("/api/v2/wikis"))
@@ -318,8 +301,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_add_wiki_server_error() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("POST"))
             .and(path("/api/v2/wikis"))
@@ -337,13 +319,13 @@ mod writable_tests {
     // Tests for delete_wiki functionality
     #[tokio::test]
     async fn test_delete_wiki_success() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         let expected_detail = create_mock_wiki_detail(123, 456, "Deleted Wiki Page");
 
         Mock::given(method("DELETE"))
             .and(path("/api/v2/wikis/123"))
+            .and(body_string(""))
             .respond_with(ResponseTemplate::new(200).set_body_json(&expected_detail))
             .mount(&mock_server)
             .await;
@@ -359,14 +341,13 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_delete_wiki_success_with_mail_notify() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         let expected_detail = create_mock_wiki_detail(456, 789, "Deleted with Notification");
 
         Mock::given(method("DELETE"))
             .and(path("/api/v2/wikis/456"))
-            .and(wiremock::matchers::body_string("mailNotify=true"))
+            .and(body_string("mailNotify=true"))
             .respond_with(ResponseTemplate::new(200).set_body_json(&expected_detail))
             .mount(&mock_server)
             .await;
@@ -381,14 +362,13 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_delete_wiki_success_with_mail_notify_false() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         let expected_detail = create_mock_wiki_detail(789, 123, "Deleted without Notification");
 
         Mock::given(method("DELETE"))
             .and(path("/api/v2/wikis/789"))
-            .and(wiremock::matchers::body_string("mailNotify=false"))
+            .and(body_string("mailNotify=false"))
             .respond_with(ResponseTemplate::new(200).set_body_json(&expected_detail))
             .mount(&mock_server)
             .await;
@@ -401,8 +381,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_delete_wiki_not_found() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("DELETE"))
             .and(path("/api/v2/wikis/404"))
@@ -418,8 +397,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_delete_wiki_unauthorized() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("DELETE"))
             .and(path("/api/v2/wikis/403"))
@@ -435,8 +413,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_delete_wiki_server_error() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("DELETE"))
             .and(path("/api/v2/wikis/500"))
@@ -453,14 +430,14 @@ mod writable_tests {
     // Tests for attach_files_to_wiki functionality
     #[tokio::test]
     async fn test_attach_files_to_wiki_success_single_file() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         let expected_attachment = create_mock_wiki_attachment(456, "document.pdf", 2048, 1, "john");
         let expected_response = vec![expected_attachment];
 
         Mock::given(method("POST"))
             .and(path("/api/v2/wikis/123/attachments"))
+            .and(body_string("attachmentId%5B%5D=456"))
             .respond_with(ResponseTemplate::new(201).set_body_json(&expected_response))
             .mount(&mock_server)
             .await;
@@ -482,8 +459,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_attach_files_to_wiki_success_multiple_files() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         let expected_attachments = vec![
             create_mock_wiki_attachment(111, "file1.txt", 1024, 1, "alice"),
@@ -493,6 +469,9 @@ mod writable_tests {
 
         Mock::given(method("POST"))
             .and(path("/api/v2/wikis/789/attachments"))
+            .and(body_string(
+                "attachmentId%5B%5D=111&attachmentId%5B%5D=222&attachmentId%5B%5D=333",
+            ))
             .respond_with(ResponseTemplate::new(201).set_body_json(&expected_attachments))
             .mount(&mock_server)
             .await;
@@ -522,13 +501,13 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_attach_files_to_wiki_success_empty_attachments() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         let expected_response: Vec<WikiAttachment> = vec![];
 
         Mock::given(method("POST"))
             .and(path("/api/v2/wikis/555/attachments"))
+            .and(body_string(""))
             .respond_with(ResponseTemplate::new(201).set_body_json(&expected_response))
             .mount(&mock_server)
             .await;
@@ -543,8 +522,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_attach_files_to_wiki_bad_request() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("POST"))
             .and(path("/api/v2/wikis/400/attachments"))
@@ -560,8 +538,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_attach_files_to_wiki_unauthorized() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("POST"))
             .and(path("/api/v2/wikis/403/attachments"))
@@ -577,8 +554,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_attach_files_to_wiki_wiki_not_found() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("POST"))
             .and(path("/api/v2/wikis/404/attachments"))
@@ -594,8 +570,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_attach_files_to_wiki_server_error() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("POST"))
             .and(path("/api/v2/wikis/500/attachments"))
@@ -612,14 +587,14 @@ mod writable_tests {
     // Tests for delete_wiki_attachment functionality
     #[tokio::test]
     async fn test_delete_wiki_attachment_success() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         let expected_attachment =
             create_mock_wiki_attachment(789, "deleted-file.pdf", 2048, 1, "user1");
 
         Mock::given(method("DELETE"))
             .and(path("/api/v2/wikis/123/attachments/789"))
+            .and(body_string(""))
             .respond_with(ResponseTemplate::new(200).set_body_json(&expected_attachment))
             .mount(&mock_server)
             .await;
@@ -635,8 +610,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_delete_wiki_attachment_returns_details() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         let expected_attachment =
             create_mock_wiki_attachment(456, "document.txt", 1024, 2, "admin");
@@ -658,8 +632,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_delete_wiki_attachment_wiki_not_found() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("DELETE"))
             .and(path("/api/v2/wikis/404/attachments/123"))
@@ -675,8 +648,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_delete_wiki_attachment_attachment_not_found() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("DELETE"))
             .and(path("/api/v2/wikis/123/attachments/404"))
@@ -692,8 +664,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_delete_wiki_attachment_unauthorized() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("DELETE"))
             .and(path("/api/v2/wikis/403/attachments/123"))
@@ -709,8 +680,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_delete_wiki_attachment_server_error() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("DELETE"))
             .and(path("/api/v2/wikis/500/attachments/123"))
@@ -726,8 +696,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_delete_wiki_attachment_bad_request() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("DELETE"))
             .and(path("/api/v2/wikis/400/attachments/123"))
@@ -743,8 +712,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_link_shared_files_to_wiki_success_single_file() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         let expected_shared_files = vec![create_mock_shared_file(
             123,
@@ -759,7 +727,7 @@ mod writable_tests {
         Mock::given(method("POST"))
             .and(path("/api/v2/wikis/789/sharedFiles"))
             .and(header("Content-Type", "application/x-www-form-urlencoded"))
-            .and(body_string_contains("fileId%5B%5D=123")) // fileId[]=123 URL encoded
+            .and(body_string("fileId%5B%5D=123"))
             .respond_with(ResponseTemplate::new(200).set_body_json(&expected_shared_files))
             .mount(&mock_server)
             .await;
@@ -777,8 +745,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_link_shared_files_to_wiki_success_multiple_files() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         let expected_shared_files = vec![
             create_mock_shared_file(111, 456, "/docs", "file1.pdf", 1024, 1, "alice"),
@@ -789,9 +756,9 @@ mod writable_tests {
         Mock::given(method("POST"))
             .and(path("/api/v2/wikis/456/sharedFiles"))
             .and(header("Content-Type", "application/x-www-form-urlencoded"))
-            .and(body_string_contains("fileId%5B%5D=111"))
-            .and(body_string_contains("fileId%5B%5D=222"))
-            .and(body_string_contains("fileId%5B%5D=333"))
+            .and(body_string(
+                "fileId%5B%5D=111&fileId%5B%5D=222&fileId%5B%5D=333",
+            ))
             .respond_with(ResponseTemplate::new(200).set_body_json(&expected_shared_files))
             .mount(&mock_server)
             .await;
@@ -816,14 +783,14 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_link_shared_files_to_wiki_empty_files_list() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         let expected_shared_files: Vec<SharedFile> = vec![];
 
         Mock::given(method("POST"))
             .and(path("/api/v2/wikis/123/sharedFiles"))
             .and(header("Content-Type", "application/x-www-form-urlencoded"))
+            .and(body_string(""))
             .respond_with(ResponseTemplate::new(200).set_body_json(&expected_shared_files))
             .mount(&mock_server)
             .await;
@@ -838,8 +805,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_link_shared_files_to_wiki_wiki_not_found() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("POST"))
             .and(path("/api/v2/wikis/999/sharedFiles"))
@@ -858,8 +824,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_link_shared_files_to_wiki_unauthorized() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("POST"))
             .and(path("/api/v2/wikis/999/sharedFiles"))
@@ -878,8 +843,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_link_shared_files_to_wiki_server_error() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("POST"))
             .and(path("/api/v2/wikis/123/sharedFiles"))
@@ -898,14 +862,14 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_unlink_shared_file_from_wiki_success() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         let expected_shared_file =
             create_mock_shared_file(456, 123, "/docs", "removed.pdf", 1024, 2, "alice");
 
         Mock::given(method("DELETE"))
             .and(path("/api/v2/wikis/123/sharedFiles/456"))
+            .and(body_string(""))
             .respond_with(ResponseTemplate::new(200).set_body_json(&expected_shared_file))
             .mount(&mock_server)
             .await;
@@ -921,8 +885,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_unlink_shared_file_from_wiki_wiki_not_found() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("DELETE"))
             .and(path("/api/v2/wikis/999/sharedFiles/123"))
@@ -940,8 +903,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_unlink_shared_file_from_wiki_shared_file_not_found() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("DELETE"))
             .and(path("/api/v2/wikis/123/sharedFiles/999"))
@@ -959,8 +921,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_unlink_shared_file_from_wiki_unauthorized() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("DELETE"))
             .and(path("/api/v2/wikis/123/sharedFiles/456"))
@@ -978,8 +939,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_unlink_shared_file_from_wiki_server_error() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("DELETE"))
             .and(path("/api/v2/wikis/123/sharedFiles/456"))
@@ -997,8 +957,7 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_add_recently_viewed_wiki_success() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         let expected_wiki = serde_json::json!({
             "id": 123,
@@ -1030,7 +989,7 @@ mod writable_tests {
         Mock::given(method("POST"))
             .and(path("/api/v2/users/myself/recentlyViewedWikis"))
             .and(header("Content-Type", "application/x-www-form-urlencoded"))
-            .and(body_string_contains("wikiId=123"))
+            .and(body_string("wikiId=123"))
             .respond_with(ResponseTemplate::new(200).set_body_json(&expected_wiki))
             .mount(&mock_server)
             .await;
@@ -1049,13 +1008,12 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_add_recently_viewed_wiki_not_found() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("POST"))
             .and(path("/api/v2/users/myself/recentlyViewedWikis"))
             .and(header("Content-Type", "application/x-www-form-urlencoded"))
-            .and(body_string_contains("wikiId=999"))
+            .and(body_string("wikiId=999"))
             .respond_with(ResponseTemplate::new(404).set_body_json(serde_json::json!({
                 "errors": [{"message": "Wiki not found"}]
             })))
@@ -1072,13 +1030,12 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_add_recently_viewed_wiki_unauthorized() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("POST"))
             .and(path("/api/v2/users/myself/recentlyViewedWikis"))
             .and(header("Content-Type", "application/x-www-form-urlencoded"))
-            .and(body_string_contains("wikiId=123"))
+            .and(body_string("wikiId=123"))
             .respond_with(ResponseTemplate::new(401).set_body_json(serde_json::json!({
                 "errors": [{"message": "Authentication required"}]
             })))
@@ -1095,13 +1052,12 @@ mod writable_tests {
 
     #[tokio::test]
     async fn test_add_recently_viewed_wiki_server_error() {
-        let mock_server = MockServer::start().await;
-        let wiki_api = setup_wiki_api(&mock_server).await;
+        let (mock_server, wiki_api) = setup_wiki_api().await;
 
         Mock::given(method("POST"))
             .and(path("/api/v2/users/myself/recentlyViewedWikis"))
             .and(header("Content-Type", "application/x-www-form-urlencoded"))
-            .and(body_string_contains("wikiId=123"))
+            .and(body_string("wikiId=123"))
             .respond_with(ResponseTemplate::new(500).set_body_string("Internal Server Error"))
             .mount(&mock_server)
             .await;
@@ -1114,5 +1070,3 @@ mod writable_tests {
         assert!(result.is_err());
     }
 }
-
-mod common;

@@ -17,6 +17,9 @@ use crate::api::{
 use backlog_api_core::Result;
 use backlog_client::Client;
 
+/// Client for wiki pages, their history, attachments, and shared files.
+///
+/// Enable `writable` to create, modify, and delete pages and their links.
 pub struct WikiApi(Client);
 
 impl WikiApi {
@@ -105,10 +108,12 @@ impl WikiApi {
     ) -> Result<GetRecentlyViewedWikisResponse> {
         self.0.execute(params).await
     }
+}
 
+#[cfg(feature = "writable")]
+impl WikiApi {
     /// Add recently viewed wiki
     /// Corresponds to `POST /api/v2/users/myself/recentlyViewedWikis`.
-    #[cfg(feature = "writable")]
     pub async fn add_recently_viewed_wiki(
         &self,
         params: AddRecentlyViewedWikiParams,
@@ -118,28 +123,24 @@ impl WikiApi {
 
     /// Add new wiki page
     /// Corresponds to `POST /api/v2/wikis`.
-    #[cfg(feature = "writable")]
     pub async fn add_wiki(&self, params: AddWikiParams) -> Result<AddWikiResponse> {
         self.0.execute(params).await
     }
 
     /// Update wiki page
     /// Corresponds to `PATCH /api/v2/wikis/:wikiId`.
-    #[cfg(feature = "writable")]
     pub async fn update_wiki(&self, params: UpdateWikiParams) -> Result<UpdateWikiResponse> {
         self.0.execute(params).await
     }
 
     /// Delete wiki page
     /// Corresponds to `DELETE /api/v2/wikis/:wikiId`.
-    #[cfg(feature = "writable")]
     pub async fn delete_wiki(&self, params: DeleteWikiParams) -> Result<DeleteWikiResponse> {
         self.0.execute(params).await
     }
 
     /// Attach files to wiki page
     /// Corresponds to `POST /api/v2/wikis/:wikiId/attachments`.
-    #[cfg(feature = "writable")]
     pub async fn attach_files_to_wiki(
         &self,
         params: AttachFilesToWikiParams,
@@ -149,7 +150,6 @@ impl WikiApi {
 
     /// Delete wiki attachment
     /// Corresponds to `DELETE /api/v2/wikis/:wikiId/attachments/:attachmentId`.
-    #[cfg(feature = "writable")]
     pub async fn delete_wiki_attachment(
         &self,
         params: DeleteWikiAttachmentParams,
@@ -159,7 +159,6 @@ impl WikiApi {
 
     /// Link shared files to wiki page
     /// Corresponds to `POST /api/v2/wikis/:wikiId/sharedFiles`.
-    #[cfg(feature = "writable")]
     pub async fn link_shared_files_to_wiki(
         &self,
         params: LinkSharedFilesToWikiParams,
@@ -169,7 +168,6 @@ impl WikiApi {
 
     /// Unlink shared file from wiki page
     /// Corresponds to `DELETE /api/v2/wikis/:wikiId/sharedFiles/:id`.
-    #[cfg(feature = "writable")]
     pub async fn unlink_shared_file_from_wiki(
         &self,
         params: UnlinkSharedFileFromWikiParams,

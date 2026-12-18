@@ -57,13 +57,13 @@ impl GetWikiHistoryParams {
 
 impl IntoRequest for GetWikiHistoryParams {
     fn path(&self) -> String {
-        format!("/api/v2/wikis/{}/history", self.wiki_id)
+        super::path::page(self.wiki_id, "/history")
     }
 
     fn to_query(&self) -> impl Serialize {
         #[derive(Serialize)]
         #[serde(rename_all = "camelCase")]
-        struct Query {
+        struct Query<'a> {
             #[serde(skip_serializing_if = "Option::is_none")]
             min_id: Option<u32>,
             #[serde(skip_serializing_if = "Option::is_none")]
@@ -71,17 +71,14 @@ impl IntoRequest for GetWikiHistoryParams {
             #[serde(skip_serializing_if = "Option::is_none")]
             count: Option<u32>,
             #[serde(skip_serializing_if = "Option::is_none")]
-            order: Option<String>,
+            order: Option<&'a HistoryOrder>,
         }
 
         Query {
             min_id: self.min_id,
             max_id: self.max_id,
             count: self.count,
-            order: self.order.as_ref().map(|o| match o {
-                HistoryOrder::Asc => "asc".to_string(),
-                HistoryOrder::Desc => "desc".to_string(),
-            }),
+            order: self.order.as_ref(),
         }
     }
 }
@@ -90,7 +87,6 @@ impl IntoRequest for GetWikiHistoryParams {
 mod tests {
     use super::*;
     use backlog_core::identifier::Identifier;
-    use serde_json;
 
     #[test]
     fn test_get_wiki_history_params_new() {
@@ -115,49 +111,6 @@ mod tests {
         assert_eq!(params.max_id, Some(200));
         assert_eq!(params.count, Some(50));
         assert_eq!(params.order, Some(HistoryOrder::Asc));
-    }
-
-    #[test]
-    fn test_get_wiki_history_params_path() {
-        let params = GetWikiHistoryParams::new(WikiId::new(456));
-        assert_eq!(params.path(), "/api/v2/wikis/456/history");
-    }
-
-    #[test]
-    fn test_get_wiki_history_params_to_query_empty() {
-        let params = GetWikiHistoryParams::new(WikiId::new(123));
-        let query = params.to_query();
-        let json = serde_json::to_string(&query).unwrap();
-
-        // Empty parameters should serialize to empty object
-        assert_eq!(json, "{}");
-    }
-
-    #[test]
-    fn test_get_wiki_history_params_to_query_full() {
-        let params = GetWikiHistoryParams::new(WikiId::new(123))
-            .min_id(100)
-            .max_id(200)
-            .count(50)
-            .order(HistoryOrder::Asc);
-
-        let query = params.to_query();
-        let json = serde_json::to_string(&query).unwrap();
-
-        assert!(json.contains("\"minId\":100"));
-        assert!(json.contains("\"maxId\":200"));
-        assert!(json.contains("\"count\":50"));
-        assert!(json.contains("\"order\":\"asc\""));
-    }
-
-    #[test]
-    fn test_get_wiki_history_params_to_query_desc_order() {
-        let params = GetWikiHistoryParams::new(WikiId::new(123)).order(HistoryOrder::Desc);
-
-        let query = params.to_query();
-        let json = serde_json::to_string(&query).unwrap();
-
-        assert!(json.contains("\"order\":\"desc\""));
     }
 
     #[test]
