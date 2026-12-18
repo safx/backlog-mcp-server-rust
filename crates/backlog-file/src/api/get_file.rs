@@ -1,8 +1,5 @@
 use backlog_api_core::IntoDownloadRequest;
-use backlog_core::{
-    ProjectIdOrKey,
-    identifier::{Identifier, SharedFileId},
-};
+use backlog_core::{ProjectIdOrKey, identifier::SharedFileId};
 use derive_builder::Builder;
 
 /// Parameters for downloading a shared file.
@@ -28,10 +25,6 @@ impl GetFileParams {
 
 impl IntoDownloadRequest for GetFileParams {
     fn path(&self) -> String {
-        format!(
-            "/api/v2/projects/{}/files/{}",
-            self.project_id_or_key,
-            self.shared_file_id.value()
-        )
+        super::files_path(&self.project_id_or_key, self.shared_file_id)
     }
 }

@@ -5,8 +5,9 @@ use derive_builder::Builder;
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 use serde::Serialize;
 
-/// Characters that must be escaped inside a single URL path segment (WHATWG path-segment set).
-const PATH_SEGMENT: &AsciiSet = &CONTROLS
+// Leave '/' untouched so the entire path can be encoded at once, including empty segments.
+// Escape '%' because the caller supplies directory names as plain text.
+const DIRECTORY_PATH: &AsciiSet = &CONTROLS
     .add(b' ')
     .add(b'"')
     .add(b'#')
@@ -18,10 +19,10 @@ const PATH_SEGMENT: &AsciiSet = &CONTROLS
     .add(b'{')
     .add(b'}');
 
-/// Response type for getting shared files list
+/// Files and subdirectories returned for a project directory.
 pub type GetSharedFilesListResponse = Vec<SharedFile>;
 
-/// Parameters for getting shared files list
+/// Parameters for listing a project directory.
 ///
 /// Corresponds to `GET /api/v2/projects/:projectIdOrKey/files/metadata/:path`.
 #[derive(Debug, Clone, PartialEq, Builder, Serialize)]
@@ -33,7 +34,7 @@ pub struct GetSharedFilesListParams {
     #[serde(skip)]
     pub project_id_or_key: ProjectIdOrKey,
 
-    /// Path to the directory
+    /// Unencoded directory path, with `/` between names. Use an empty string for the root.
     #[builder(setter(into))]
     #[serde(skip)]
     pub path: String,
@@ -56,19 +57,11 @@ pub struct GetSharedFilesListParams {
 
 impl IntoRequest for GetSharedFilesListParams {
     fn path(&self) -> String {
-        let encoded_path = self
-            .path
-            .split('/')
-            .map(|seg| utf8_percent_encode(seg, PATH_SEGMENT).to_string())
-            .collect::<Vec<_>>()
-            .join("/");
-        format!(
-            "/api/v2/projects/{}/files/metadata/{}",
-            self.project_id_or_key, encoded_path
-        )
+        let path = utf8_percent_encode(&self.path, DIRECTORY_PATH);
+        super::files_path(&self.project_id_or_key, format_args!("metadata/{path}"))
     }
 
-    fn to_query(&self) -> impl serde::Serialize {
+    fn to_query(&self) -> impl Serialize {
         self
     }
 }
@@ -81,8 +74,8 @@ mod tests {
     #[test]
     fn test_path_percent_encodes_special_characters() {
         let params = GetSharedFilesListParamsBuilder::default()
-            .project_id_or_key(ProjectIdOrKey::Id(ProjectId::new(1)))
-            .path("docs/a?b#c 100%".to_string())
+            .project_id_or_key(ProjectId::new(1))
+            .path("docs/a?b#c 100%")
             .build()
             .unwrap();
 
@@ -95,8 +88,8 @@ mod tests {
     #[test]
     fn test_path_keeps_already_safe_path_unchanged() {
         let params = GetSharedFilesListParamsBuilder::default()
-            .project_id_or_key(ProjectIdOrKey::Id(ProjectId::new(1)))
-            .path("docs/2024".to_string())
+            .project_id_or_key(ProjectId::new(1))
+            .path("docs/2024")
             .build()
             .unwrap();
 
