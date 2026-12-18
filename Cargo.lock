@@ -143,7 +143,6 @@ dependencies = [
  "backlog-api-core",
  "backlog-client",
  "backlog-core",
- "chrono",
  "serde",
  "serde_json",
  "tokio",

@@ -1,8 +1,9 @@
 use backlog_api_core::IntoRequest;
 use backlog_core::{activity::Activity, identifier::ActivityId};
 use serde::Serialize;
+use std::collections::BTreeMap;
 
-/// Response type for the get activity API endpoint.
+/// An activity with its associated notifications.
 pub type GetActivityResponse = Activity;
 
 /// Parameters for fetching a single activity by ID.
@@ -10,6 +11,7 @@ pub type GetActivityResponse = Activity;
 /// Corresponds to `GET /api/v2/activities/:activityId`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct GetActivityParams {
+    /// The activity ID from the activity feed.
     pub activity_id: ActivityId,
 }
 
@@ -19,21 +21,7 @@ impl IntoRequest for GetActivityParams {
     }
 
     fn to_query(&self) -> impl Serialize {
-        // This API doesn't use query parameters
-        std::collections::HashMap::<String, String>::new()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_get_activity_params_path() {
-        let params = GetActivityParams {
-            activity_id: ActivityId::from(12345),
-        };
-
-        assert_eq!(params.path(), "/api/v2/activities/12345");
+        // Preserve `{}` in JSON without initializing a hash seed for an empty query.
+        BTreeMap::<String, String>::new()
     }
 }

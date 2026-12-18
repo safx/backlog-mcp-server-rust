@@ -4,9 +4,7 @@ use backlog_core::identifier::ActivityId;
 
 use super::get_activity::{GetActivityParams, GetActivityResponse};
 
-/// API client for Backlog Activity endpoints.
-///
-/// Provides methods to interact with the Backlog Activity API.
+/// Fetches individual activities using a configured Backlog client.
 #[derive(Debug, Clone)]
 pub struct ActivityApi(Client);
 
@@ -16,8 +14,12 @@ impl ActivityApi {
         Self(client)
     }
 
-    /// Get an activity by ID.
-    /// Corresponds to `GET /api/v2/activities/:activityId`.
+    /// Fetches an activity and its notifications from `GET /api/v2/activities/:activityId`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the request fails, Backlog returns an error status,
+    /// or the response cannot be decoded as an activity.
     pub async fn get_activity(
         &self,
         activity_id: impl Into<ActivityId>,
