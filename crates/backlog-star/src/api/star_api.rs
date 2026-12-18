@@ -3,34 +3,29 @@ use backlog_client::Client;
 #[cfg(feature = "writable")]
 use backlog_api_core::Result;
 
-/// API client for star-related operations.
+/// Client for stars. Enable `writable` to add and remove them.
 #[derive(Debug)]
-pub struct StarApi(#[allow(dead_code)] pub(crate) Client);
+pub struct StarApi(#[cfg_attr(not(feature = "writable"), allow(dead_code))] Client);
 
 impl StarApi {
-    /// Creates a new instance of the StarApi.
+    /// Uses the configured Backlog client for star requests.
     pub fn new(client: impl Into<Client>) -> Self {
         Self(client.into())
     }
 
-    /// Adds a star to a resource.
-    /// Corresponds to `POST /api/v2/stars`.
+    /// Adds a star with `POST /api/v2/stars`.
     ///
-    /// # Arguments
-    /// * `params` - Parameters for adding a star
+    /// # Errors
     ///
-    /// # Returns
-    /// Returns `Ok(())` on success (204 No Content), or an error if the operation fails.
+    /// Returns an error if the request fails or the response status is not 204.
     ///
     /// # Example
     /// ```no_run
-    /// # use backlog_star::{StarApi, api::AddStarParams};
-    /// # async fn example(api: StarApi) -> Result<(), Box<dyn std::error::Error>> {
-    /// // Add star to an issue
-    /// api.add_star(AddStarParams::issue(123u32)).await?;
+    /// use backlog_star::{AddStarParams, StarApi};
     ///
-    /// // Add star to a wiki page
-    /// api.add_star(AddStarParams::wiki(456u32)).await?;
+    /// # async fn example(api: StarApi) -> backlog_api_core::Result<()> {
+    /// api.add_star(AddStarParams::issue(123)).await?;
+    /// api.add_star(AddStarParams::wiki(456)).await?;
     /// # Ok(())
     /// # }
     /// ```
@@ -39,10 +34,11 @@ impl StarApi {
         self.0.execute_no_content(params).await
     }
 
-    /// Removes a star.
-    /// Corresponds to `DELETE /api/v2/stars/:starId`.
+    /// Removes a star with `DELETE /api/v2/stars/:starId`.
     ///
-    /// Returns `Ok(())` on success (204 No Content).
+    /// # Errors
+    ///
+    /// Returns an error if the request fails or the response status is not 204.
     #[cfg(feature = "writable")]
     pub async fn delete_star(&self, params: super::DeleteStarParams) -> Result<()> {
         self.0.execute_no_content(params).await

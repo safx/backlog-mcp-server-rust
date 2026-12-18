@@ -7,18 +7,18 @@ description = "Star management API for Backlog"
 
 [features]
 default = ["client"]
-# `StarApi`, which sends requests with `backlog-client`. Without it, the crate provides the
-# parameter and response types for `IntoRequest::to_http_request` and `parse_response`.
+# Enable StarApi for requests sent through backlog-client.
 client = ["dep:backlog-client"]
-writable = []
+# The request parameters also work with a custom HTTP client.
+writable = ["dep:backlog-api-core", "dep:backlog-core", "dep:serde"]
 
 [dependencies]
-backlog-api-core = { path = "../backlog-api-core", default-features = false }
-backlog-core = { path = "../backlog-core" }
+backlog-api-core = { path = "../backlog-api-core", default-features = false, optional = true }
+backlog-core = { path = "../backlog-core", optional = true }
 backlog-client = { path = "../backlog-client", optional = true }
-serde = { workspace = true }
+serde = { workspace = true, optional = true }
 
 [dev-dependencies]
-backlog-client = { path = "../backlog-client", features = ["test-utils"] }
+serde_json = { workspace = true }
 wiremock = { workspace = true }
 tokio = { workspace = true, features = ["full"] }

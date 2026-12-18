@@ -371,6 +371,7 @@ dependencies = [
  "backlog-client",
  "backlog-core",
  "serde",
+ "serde_json",
  "tokio",
  "wiremock",
 ]
