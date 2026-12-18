@@ -1,0 +1,23 @@
+error: name attribute must be a string literal
+ --> tests/ui/invalid_form_attributes.rs:5:12
+  |
+5 |     #[form(name = 42)]
+  |            ^^^^^^^^^
+
+error: date_format attribute must be a string literal
+  --> tests/ui/invalid_form_attributes.rs:11:12
+   |
+11 |     #[form(date_format = false)]
+   |            ^^^^^^^^^^^^^^^^^^^
+
+error: unsupported form attribute
+  --> tests/ui/invalid_form_attributes.rs:17:18
+   |
+17 |     #[form(skip, unknown)]
+   |                  ^^^^^^^
+
+error: form attribute does not support this syntax
+  --> tests/ui/invalid_form_attributes.rs:23:7
+   |
+23 |     #[form = "skip"]
+   |       ^^^^
