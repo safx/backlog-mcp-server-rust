@@ -1,49 +1,67 @@
-use clap::{Args, Parser, Subcommand};
+#![cfg(feature = "watching")]
 
-#[derive(Parser, Debug)]
-struct Cli {
-    #[clap(subcommand)]
-    command: WatchingSubcommand,
+mod common;
+
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{header, method, path},
+};
+
+fn watching() -> ResponseTemplate {
+    ResponseTemplate::new(200).set_body_json(serde_json::json!({
+        "id": 12345, "type": "issue", "note": "Important issue", "alreadyRead": true,
+        "created": "2025-03-01T09:00:00Z", "updated": "2025-03-03T10:00:00Z"
+    }))
 }
 
-#[derive(Subcommand, Debug)]
-enum WatchingSubcommand {
-    Get(GetWatchingArgs),
-    Add(AddWatchingArgs),
+#[tokio::test]
+async fn get_uses_the_configured_client_and_shows_the_note() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v2/watchings/12345"))
+        .and(header("backlog-api-key", "dummy"))
+        .respond_with(watching())
+        .expect(1)
+        .mount(&server)
+        .await;
+    let output = common::run(&server, &["watching", "get", "12345"]).await;
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        concat!(
+            "Watching ID: 12345\nType: Issue\nAlready Read: true\nResource Already Read: false\n",
+            "Note: Important issue\nCreated: 2025-03-01 09:00:00\nUpdated: 2025-03-03 10:00:00\n"
+        )
+    );
 }
 
-#[derive(Args, Debug, Clone)]
-struct GetWatchingArgs {
-    watching_id: u32,
-}
-
-#[derive(Args, Debug, Clone)]
-struct AddWatchingArgs {
-    issue: String,
-    #[arg(short, long)]
-    note: Option<String>,
-}
-
-#[test]
-fn test_watching_get_command() {
-    let args = Cli::try_parse_from(["prog", "get", "12345"]).unwrap();
-    match args.command {
-        WatchingSubcommand::Get(args) => {
-            assert_eq!(args.watching_id, 12345);
-        }
-        _ => panic!("Expected Get command"),
-    }
-}
-
-#[test]
-fn test_watching_add_with_note() {
-    let args =
-        Cli::try_parse_from(["prog", "add", "PROJECT-123", "--note", "Important issue"]).unwrap();
-    match args.command {
-        WatchingSubcommand::Add(args) => {
-            assert_eq!(args.issue, "PROJECT-123");
-            assert_eq!(args.note, Some("Important issue".to_string()));
-        }
-        _ => panic!("Expected Add command"),
-    }
+#[cfg(feature = "watching_writable")]
+#[tokio::test]
+async fn add_preserves_the_issue_key_and_note() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/api/v2/watchings"))
+        .and(wiremock::matchers::body_string(
+            "issueIdOrKey=PROJECT-123&note=Important+issue",
+        ))
+        .respond_with(watching())
+        .expect(1)
+        .mount(&server)
+        .await;
+    let output = common::run(
+        &server,
+        &[
+            "watching",
+            "add",
+            "PROJECT-123",
+            "--note",
+            "Important issue",
+        ],
+    )
+    .await;
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        output.stdout,
+        b"Successfully added watching with ID: 12345\n"
+    );
 }

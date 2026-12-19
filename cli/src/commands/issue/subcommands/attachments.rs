@@ -4,12 +4,13 @@
 //! - Downloading attachments
 //! - Deleting attachments
 
+use super::parse_issue;
 use crate::commands::common::CliResult;
-use anyhow::Context;
+use backlog_api_client::AttachmentId;
 use backlog_api_client::client::BacklogApiClient;
-use backlog_api_client::{AttachmentId, IssueIdOrKey};
-use backlog_core::IssueKey;
-use backlog_issue::{DeleteAttachmentParams, GetAttachmentFileParams};
+#[cfg(feature = "issue_writable")]
+use backlog_issue::DeleteAttachmentParams;
+use backlog_issue::GetAttachmentFileParams;
 use tokio::fs;
 
 /// Download an issue attachment
@@ -26,10 +27,7 @@ pub async fn download_attachment(
         args.output.display()
     );
 
-    let parsed_issue_id_or_key: IssueIdOrKey = args
-        .issue_id_or_key
-        .parse()
-        .with_context(|| format!("Failed to parse issue_id_or_key '{}'", args.issue_id_or_key))?;
+    let parsed_issue_id_or_key = parse_issue(&args.issue_id_or_key)?;
 
     let parsed_attachment_id = AttachmentId::new(args.attachment_id);
 
@@ -66,7 +64,7 @@ pub async fn delete_attachment(
     attachment_id: u32,
 ) -> CliResult<()> {
     let params = DeleteAttachmentParams {
-        issue_id_or_key: issue_id.parse::<IssueKey>()?.into(),
+        issue_id_or_key: parse_issue(&issue_id)?,
         attachment_id: AttachmentId::new(attachment_id),
     };
 

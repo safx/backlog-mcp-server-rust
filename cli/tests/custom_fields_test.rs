@@ -1,67 +1,50 @@
-#[cfg(test)]
-mod tests {
-    use std::fs;
-    use tempfile::TempDir;
+use blg::custom_fields::{CustomFieldSpec, parse_custom_field_args, parse_custom_fields_json};
+use serde_json::{Value, json};
 
-    // Test the custom field parsing module
-    #[test]
-    fn test_custom_field_json_file() {
-        let temp_dir = TempDir::new().unwrap();
-        let json_path = temp_dir.path().join("custom_fields.json");
+#[test]
+fn cli_and_json_resolve_the_same_custom_fields() {
+    let args = [
+        "1:text:old",
+        "1:text:Sample text",
+        "2:numeric:123.45",
+        "3:date:2024-06-24",
+        "4:single_list:100:Other: description",
+        "5:multiple_list:100, 200,100:Other",
+        "6:checkbox:10,20,30",
+        "7:radio:400:",
+        "8:textarea:Notes",
+        "9:multiple_list:",
+    ]
+    .map(String::from);
+    let json = json!({
+        "1": {"type": "text", "value": "Sample text"},
+        "2": {"type": "numeric", "value": 123.45},
+        "3": {"type": "date", "value": "2024-06-24"},
+        "4": {"type": "single_list", "id": 100, "other_value": "Other: description"},
+        "5": {"type": "multiple_list", "ids": [100, 200, 100], "other_value": "Other"},
+        "6": {"type": "check_box", "ids": [10, 20, 30]},
+        "7": {"type": "radio", "id": 400, "other_value": ""},
+        "8": {"type": "text_area", "value": "Notes"},
+        "9": {"type": "multiple_list", "ids": []}
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("fields.json");
+    std::fs::write(&path, json.to_string()).unwrap();
+    let fields = parse_custom_fields_json(path.to_str().unwrap()).unwrap();
+    assert_eq!(fields.len(), 9);
+    assert_eq!(parse_custom_field_args(&args).unwrap(), fields);
+}
 
-        let json_content = r#"{
-            "1": {"type": "text", "value": "Sample text"},
-            "2": {"type": "numeric", "value": 123.45},
-            "3": {"type": "date", "value": "2024-06-24"},
-            "4": {"type": "single_list", "id": 100, "other_value": "Other"},
-            "5": {"type": "multiple_list", "ids": [100, 200], "other_value": "Other"},
-            "6": {"type": "checkbox", "ids": [10, 20, 30]},
-            "7": {"type": "radio", "id": 400, "other_value": "Other"}
-        }"#;
-
-        fs::write(&json_path, json_content).unwrap();
-
-        // Verify the file was created successfully
-        assert!(json_path.exists());
-
-        // Note: Actual parsing test would require the custom_fields module to be public
-        // or this test to be in the same module
-    }
-
-    #[test]
-    fn test_custom_field_cli_args() {
-        let args = vec![
-            "1:text:Sample text".to_string(),
-            "2:numeric:123.45".to_string(),
-            "3:date:2024-06-24".to_string(),
-            "4:single_list:100:Other description".to_string(),
-            "5:multiple_list:100,200,300".to_string(),
-            "6:checkbox:10,20,30".to_string(),
-            "7:radio:400:Other value".to_string(),
-        ];
-
-        // Verify the format is correct
-        for arg in args {
-            let parts: Vec<&str> = arg.splitn(4, ':').collect();
-            assert!(parts.len() >= 3, "Invalid format: {arg}");
-
-            let id = parts[0].parse::<u32>();
-            assert!(id.is_ok(), "Invalid ID in: {arg}");
-
-            let field_type = parts[1];
-            assert!(
-                [
-                    "text",
-                    "numeric",
-                    "date",
-                    "single_list",
-                    "multiple_list",
-                    "checkbox",
-                    "radio"
-                ]
-                .contains(&field_type),
-                "Invalid type in: {arg}"
-            );
-        }
+#[test]
+fn documented_field_types_are_accepted_without_changing_serialized_names() {
+    for (input, canonical) in [
+        (json!({"type": "checkbox", "ids": [4,2]}), "check_box"),
+        (json!({"type": "textarea", "value": "abc"}), "text_area"),
+    ] {
+        let spec: CustomFieldSpec = serde_json::from_value(input).unwrap();
+        let serialized: Value = serde_json::to_value(&spec).unwrap();
+        assert_eq!(serialized["type"], canonical);
+        let round_trip: CustomFieldSpec = serde_json::from_value(serialized).unwrap();
+        assert_eq!(spec.to_input().unwrap(), round_trip.to_input().unwrap());
     }
 }

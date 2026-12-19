@@ -1,80 +1,45 @@
-use clap::{Parser, Subcommand};
+#![cfg(all(feature = "star", feature = "star_writable"))]
 
-#[derive(Parser, Debug)]
-struct Cli {
-    #[clap(subcommand)]
-    command: StarCommands,
-}
+mod common;
 
-#[derive(Subcommand, Debug)]
-enum StarCommands {
-    Add {
-        #[clap(subcommand)]
-        target: StarTarget,
-    },
-}
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{body_string, method, path},
+};
 
-#[derive(Subcommand, Debug, PartialEq)]
-enum StarTarget {
-    Issue { issue_id: u32 },
-    Comment { issue_id: u32, comment_id: u32 },
-    Wiki { wiki_id: u32 },
-    Pr { pr_id: u32 },
-    PrComment { pr_comment_id: u32 },
-}
-
-#[test]
-fn test_star_add_issue() {
-    let args = Cli::try_parse_from(["prog", "add", "issue", "123"]).unwrap();
-    match args.command {
-        StarCommands::Add { target } => {
-            assert_eq!(target, StarTarget::Issue { issue_id: 123 });
-        }
+#[tokio::test]
+async fn add_sends_only_the_target_id() {
+    let server = MockServer::start().await;
+    for (args, form) in [
+        (&["issue", "123"][..], "issueId=123"),
+        (&["comment", "123", "456"], "commentId=456"),
+        (&["wiki", "99"], "wikiId=99"),
+        (&["pr", "13"], "pullRequestId=13"),
+        (&["pr-comment", "14"], "pullRequestCommentId=14"),
+    ] {
+        Mock::given(method("POST"))
+            .and(path("/api/v2/stars"))
+            .and(body_string(form))
+            .respond_with(ResponseTemplate::new(204))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let output = common::run(&server, &[&["star", "add"][..], args].concat()).await;
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(output.stdout, b"Star added successfully\n");
     }
 }
 
-#[test]
-fn test_star_add_comment() {
-    let args = Cli::try_parse_from(["prog", "add", "comment", "100", "200"]).unwrap();
-    match args.command {
-        StarCommands::Add { target } => {
-            assert_eq!(
-                target,
-                StarTarget::Comment {
-                    issue_id: 100,
-                    comment_id: 200
-                }
-            );
-        }
-    }
-}
-
-#[test]
-fn test_star_add_wiki() {
-    let args = Cli::try_parse_from(["prog", "add", "wiki", "456"]).unwrap();
-    match args.command {
-        StarCommands::Add { target } => {
-            assert_eq!(target, StarTarget::Wiki { wiki_id: 456 });
-        }
-    }
-}
-
-#[test]
-fn test_star_add_pr() {
-    let args = Cli::try_parse_from(["prog", "add", "pr", "789"]).unwrap();
-    match args.command {
-        StarCommands::Add { target } => {
-            assert_eq!(target, StarTarget::Pr { pr_id: 789 });
-        }
-    }
-}
-
-#[test]
-fn test_star_add_pr_comment() {
-    let args = Cli::try_parse_from(["prog", "add", "pr-comment", "321"]).unwrap();
-    match args.command {
-        StarCommands::Add { target } => {
-            assert_eq!(target, StarTarget::PrComment { pr_comment_id: 321 });
-        }
-    }
+#[tokio::test]
+async fn delete_sends_the_star_id_in_the_path() {
+    let server = MockServer::start().await;
+    Mock::given(method("DELETE"))
+        .and(path("/api/v2/stars/42"))
+        .respond_with(ResponseTemplate::new(204))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let output = common::run(&server, &["star", "delete", "42"]).await;
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(output.stdout, b"Star deleted successfully\n");
 }

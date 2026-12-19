@@ -1,227 +1,120 @@
-use clap::{Parser, Subcommand, ValueEnum};
+#![cfg(feature = "webhook")]
 
-#[derive(Parser, Debug)]
-struct Cli {
-    #[clap(subcommand)]
-    command: WebhookCommands,
+mod common;
+
+use serde_json::{Value, json};
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{method, path},
+};
+
+fn webhook() -> Value {
+    let user = json!({
+        "id": 1, "userId": "admin", "name": "Admin, QA", "roleType": 1,
+        "lang": "ja", "mailAddress": "admin@example.com"
+    });
+    json!({
+        "id": 42, "name": "Hook", "description": "A \"test\"",
+        "hookUrl": "https://example.com/hook", "allEvent": false, "activityTypeIds": [2, 1],
+        "createdUser": user, "created": "2024-01-01T00:00:00Z",
+        "updatedUser": user, "updated": "2024-01-02T00:00:00Z"
+    })
 }
 
-#[derive(Subcommand, Debug)]
-enum WebhookCommands {
-    #[clap(alias = "ls")]
-    List {
-        #[arg(short, long)]
-        project: String,
-        #[arg(short, long, value_enum, default_value = "table")]
-        format: OutputFormat,
-    },
-    Get {
-        #[arg(short, long)]
-        project: String,
-        #[arg(short, long)]
-        webhook_id: u32,
-        #[arg(short, long, value_enum, default_value = "table")]
-        format: OutputFormat,
-    },
-    Add {
-        #[arg(short, long)]
-        project: String,
-        #[arg(short, long)]
-        name: String,
-        #[arg(short = 'u', long)]
-        hook_url: String,
-        #[arg(short, long)]
-        description: Option<String>,
-        #[arg(long)]
-        all_event: Option<bool>,
-        #[arg(long, value_delimiter = ',')]
-        activity_type_ids: Option<Vec<u32>>,
-    },
-    Update {
-        #[arg(short, long)]
-        project: String,
-        #[arg(short = 'w', long)]
-        webhook_id: u32,
-        #[arg(long)]
-        name: Option<String>,
-        #[arg(long)]
-        description: Option<String>,
-        #[arg(long)]
-        hook_url: Option<String>,
-        #[arg(long)]
-        all_event: Option<bool>,
-        #[arg(long, value_delimiter = ',')]
-        activity_type_ids: Option<Vec<u32>>,
-    },
-    #[clap(alias = "rm")]
-    Delete {
-        #[arg(short, long)]
-        project: String,
-        #[arg(short = 'w', long)]
-        webhook_id: u32,
-    },
-}
-
-#[derive(Debug, Clone, Copy, ValueEnum, PartialEq)]
-enum OutputFormat {
-    Table,
-    Json,
-    Csv,
-}
-
-#[test]
-fn test_webhook_list_command() {
-    let args = Cli::try_parse_from(["prog", "list", "--project", "TEST"]).unwrap();
-    match args.command {
-        WebhookCommands::List { project, format } => {
-            assert_eq!(project, "TEST");
-            assert_eq!(format, OutputFormat::Table);
-        }
-        _ => panic!("Expected List command"),
+#[tokio::test]
+async fn list_and_get_use_the_same_csv_columns() {
+    let server = MockServer::start().await;
+    for (args, endpoint, data) in [
+        (
+            &["webhook", "ls", "-p", "TEST", "-f", "csv"][..],
+            "/api/v2/projects/TEST/webhooks",
+            json!([webhook()]),
+        ),
+        (
+            &["webhook", "get", "-p", "TEST", "-w", "42", "-f", "csv"],
+            "/api/v2/projects/TEST/webhooks/42",
+            webhook(),
+        ),
+    ] {
+        Mock::given(method("GET"))
+            .and(path(endpoint))
+            .respond_with(ResponseTemplate::new(200).set_body_json(data))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let output = common::run(&server, args).await;
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(
+            String::from_utf8(output.stdout).unwrap(),
+            concat!(
+                "id,name,description,hook_url,all_event,activity_type_ids,created_user,created,updated_user,updated\n",
+                "42,Hook,\"A \"\"test\"\"\",https://example.com/hook,false,2;1,",
+                "\"Admin, QA\",2024-01-01 00:00:00,\"Admin, QA\",2024-01-02 00:00:00\n"
+            )
+        );
     }
 }
 
-#[test]
-fn test_webhook_get_command() {
-    let args =
-        Cli::try_parse_from(["prog", "get", "--project", "TEST", "--webhook-id", "123"]).unwrap();
-    match args.command {
-        WebhookCommands::Get {
-            project,
-            webhook_id,
-            format,
-        } => {
-            assert_eq!(project, "TEST");
-            assert_eq!(webhook_id, 123);
-            assert_eq!(format, OutputFormat::Table);
-        }
-        _ => panic!("Expected Get command"),
-    }
-}
-
-#[test]
-fn test_webhook_add_command() {
-    let args = Cli::try_parse_from([
-        "prog",
-        "add",
-        "--project",
-        "TEST",
-        "--name",
-        "My Webhook",
-        "--hook-url",
-        "https://example.com/hook",
-    ])
-    .unwrap();
-    match args.command {
-        WebhookCommands::Add {
-            project,
-            name,
-            hook_url,
-            description,
-            all_event,
-            activity_type_ids,
-        } => {
-            assert_eq!(project, "TEST");
-            assert_eq!(name, "My Webhook");
-            assert_eq!(hook_url, "https://example.com/hook");
-            assert_eq!(description, None);
-            assert_eq!(all_event, None);
-            assert_eq!(activity_type_ids, None);
-        }
-        _ => panic!("Expected Add command"),
-    }
-}
-
-#[test]
-fn test_webhook_update_minimal() {
-    let args = Cli::try_parse_from([
-        "prog",
-        "update",
-        "--project",
-        "TEST",
-        "--webhook-id",
-        "456",
-        "--name",
-        "Updated Name",
-    ])
-    .unwrap();
-    match args.command {
-        WebhookCommands::Update {
-            project,
-            webhook_id,
-            name,
-            description,
-            hook_url,
-            all_event,
-            activity_type_ids,
-        } => {
-            assert_eq!(project, "TEST");
-            assert_eq!(webhook_id, 456);
-            assert_eq!(name, Some("Updated Name".to_string()));
-            assert_eq!(description, None);
-            assert_eq!(hook_url, None);
-            assert_eq!(all_event, None);
-            assert_eq!(activity_type_ids, None);
-        }
-        _ => panic!("Expected Update command"),
-    }
-}
-
-#[test]
-fn test_webhook_update_full() {
-    let args = Cli::try_parse_from([
-        "prog",
-        "update",
-        "--project",
-        "TEST",
-        "--webhook-id",
-        "789",
-        "--name",
-        "Full Update",
-        "--description",
-        "A description",
-        "--hook-url",
-        "https://new.example.com/hook",
-        "--all-event",
-        "true",
-        "--activity-type-ids",
-        "1,2,3",
-    ])
-    .unwrap();
-    match args.command {
-        WebhookCommands::Update {
-            project,
-            webhook_id,
-            name,
-            description,
-            hook_url,
-            all_event,
-            activity_type_ids,
-        } => {
-            assert_eq!(project, "TEST");
-            assert_eq!(webhook_id, 789);
-            assert_eq!(name, Some("Full Update".to_string()));
-            assert_eq!(description, Some("A description".to_string()));
-            assert_eq!(hook_url, Some("https://new.example.com/hook".to_string()));
-            assert_eq!(all_event, Some(true));
-            assert_eq!(activity_type_ids, Some(vec![1, 2, 3]));
-        }
-        _ => panic!("Expected Update command"),
-    }
-}
-
-#[test]
-fn test_webhook_delete_command() {
-    let args = Cli::try_parse_from(["prog", "delete", "--project", "TEST", "--webhook-id", "999"])
-        .unwrap();
-    match args.command {
-        WebhookCommands::Delete {
-            project,
-            webhook_id,
-        } => {
-            assert_eq!(project, "TEST");
-            assert_eq!(webhook_id, 999);
-        }
-        _ => panic!("Expected Delete command"),
+#[cfg(feature = "webhook_writable")]
+#[tokio::test]
+async fn webhook_writes_forward_only_supplied_fields() {
+    let server = MockServer::start().await;
+    for (args, verb, endpoint, form) in [
+        (
+            &[
+                "webhook",
+                "add",
+                "-p",
+                "TEST",
+                "-n",
+                "Hook",
+                "-u",
+                "https://example.com/hook",
+            ][..],
+            "POST",
+            "/api/v2/projects/TEST/webhooks",
+            "name=Hook&hookUrl=https%3A%2F%2Fexample.com%2Fhook",
+        ),
+        (
+            &[
+                "webhook", "update", "-p", "TEST", "-w", "42", "--name", "New name",
+            ],
+            "PATCH",
+            "/api/v2/projects/TEST/webhooks/42",
+            "name=New+name",
+        ),
+        (
+            &[
+                "webhook",
+                "update",
+                "-p",
+                "TEST",
+                "-w",
+                "42",
+                "--all-event",
+                "false",
+                "--activity-type-ids",
+                "2,1",
+            ],
+            "PATCH",
+            "/api/v2/projects/TEST/webhooks/42",
+            "allEvent=false&activityTypeId%5B%5D=2&activityTypeId%5B%5D=1",
+        ),
+        (
+            &["webhook", "rm", "-p", "TEST", "-w", "42"],
+            "DELETE",
+            "/api/v2/projects/TEST/webhooks/42",
+            "",
+        ),
+    ] {
+        Mock::given(method(verb))
+            .and(path(endpoint))
+            .and(wiremock::matchers::body_string(form))
+            .respond_with(ResponseTemplate::new(200).set_body_json(webhook()))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let output = common::run(&server, args).await;
+        assert!(output.status.success(), "{output:?}");
     }
 }

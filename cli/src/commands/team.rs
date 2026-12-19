@@ -1,4 +1,4 @@
-use crate::commands::common::CliResult;
+use crate::commands::common::{CliResult, OutputFormat, escape_csv, print_json};
 use backlog_api_client::{ListTeamsOrder, ListTeamsParams, ListTeamsResponse, TeamApi};
 use backlog_core::{id::TeamId, identifier::Identifier};
 use backlog_team::api::{GetTeamIconParams, GetTeamParams};
@@ -54,13 +54,6 @@ pub enum TeamCommands {
 pub enum CliListTeamsOrder {
     Asc,
     Desc,
-}
-
-#[derive(Debug, Clone, Copy, ValueEnum)]
-pub enum OutputFormat {
-    Table,
-    Json,
-    Csv,
 }
 
 pub async fn handle_team_command(api: TeamApi, args: TeamArgs) -> CliResult<()> {
@@ -120,7 +113,7 @@ pub async fn handle_team_command(api: TeamApi, args: TeamArgs) -> CliResult<()> 
                     display_teams_table(&teams);
                 }
                 OutputFormat::Json => {
-                    display_teams_json(&teams)?;
+                    print_json(&teams)?;
                 }
                 OutputFormat::Csv => {
                     display_teams_csv(&teams);
@@ -171,12 +164,6 @@ fn display_teams_table(teams: &ListTeamsResponse) {
     }
 }
 
-fn display_teams_json(teams: &ListTeamsResponse) -> CliResult<()> {
-    let json = serde_json::to_string_pretty(teams)?;
-    println!("{json}");
-    Ok(())
-}
-
 fn display_teams_csv(teams: &ListTeamsResponse) {
     println!("id,name,member_count,created,updated");
     for team in teams {
@@ -188,13 +175,5 @@ fn display_teams_csv(teams: &ListTeamsResponse) {
             team.team.created.format("%Y-%m-%d %H:%M:%S"),
             team.team.updated.format("%Y-%m-%d %H:%M:%S")
         );
-    }
-}
-
-fn escape_csv(s: &str) -> String {
-    if s.contains(',') || s.contains('"') || s.contains('\n') {
-        format!("\"{}\"", s.replace('"', "\"\""))
-    } else {
-        s.to_string()
     }
 }

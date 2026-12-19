@@ -19,42 +19,44 @@ Where:
 
 ### Examples
 
-#### Creating an issue with custom fields:
+#### Creating an issue with custom fields
+
+Replace `123` with the numeric project ID and use the issue type, priority and custom field IDs configured in your project.
 
 ```bash
 # Text field
-blg issue create -p PROJECT -s "Issue Title" -t 1 --priority-id 2 \
+blg issue create -p 123 -s "Issue Title" -t 1 --priority-id 2 \
   --custom-field "1:text:Sample text value"
 
 # Numeric field
-blg issue create -p PROJECT -s "Issue Title" -t 1 --priority-id 2 \
+blg issue create -p 123 -s "Issue Title" -t 1 --priority-id 2 \
   --custom-field "2:numeric:123.45"
 
 # Date field (YYYY-MM-DD format)
-blg issue create -p PROJECT -s "Issue Title" -t 1 --priority-id 2 \
+blg issue create -p 123 -s "Issue Title" -t 1 --priority-id 2 \
   --custom-field "3:date:2024-06-24"
 
 # Single selection list with "other" value
-blg issue create -p PROJECT -s "Issue Title" -t 1 --priority-id 2 \
+blg issue create -p 123 -s "Issue Title" -t 1 --priority-id 2 \
   --custom-field "4:single_list:100:Other description"
 
 # Multiple selection list
-blg issue create -p PROJECT -s "Issue Title" -t 1 --priority-id 2 \
+blg issue create -p 123 -s "Issue Title" -t 1 --priority-id 2 \
   --custom-field "5:multiple_list:100,200,300"
 
 # Checkbox (multiple IDs)
-blg issue create -p PROJECT -s "Issue Title" -t 1 --priority-id 2 \
+blg issue create -p 123 -s "Issue Title" -t 1 --priority-id 2 \
   --custom-field "6:checkbox:10,20,30"
 
 # Radio button with "other" value
-blg issue create -p PROJECT -s "Issue Title" -t 1 --priority-id 2 \
+blg issue create -p 123 -s "Issue Title" -t 1 --priority-id 2 \
   --custom-field "7:radio:400:Other value"
 ```
 
 #### Multiple custom fields:
 
 ```bash
-blg issue create -p PROJECT -s "Issue Title" -t 1 --priority-id 2 \
+blg issue create -p 123 -s "Issue Title" -t 1 --priority-id 2 \
   --custom-field "1:text:Project ABC" \
   --custom-field "2:numeric:42.0" \
   --custom-field "3:date:2024-12-31" \
@@ -63,10 +65,10 @@ blg issue create -p PROJECT -s "Issue Title" -t 1 --priority-id 2 \
 
 ### JSON File Format
 
-For complex custom field configurations, you can use a JSON file:
+JSON files accept `textarea` and `checkbox` as well as `text_area` and `check_box`. The latter two are the names used when serializing a `CustomFieldSpec`.
 
 ```bash
-blg issue create -p PROJECT -s "Issue Title" -t 1 --priority-id 2 \
+blg issue create -p 123 -s "Issue Title" -t 1 --priority-id 2 \
   --custom-fields-json custom_fields.json
 ```
 

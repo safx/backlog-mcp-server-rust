@@ -1,132 +1,56 @@
-use clap::Parser;
+#![cfg(feature = "team")]
 
-#[test]
-fn test_team_list_command_parsing() {
-    #[derive(Parser, Debug)]
-    struct Cli {
-        #[clap(subcommand)]
-        command: Commands,
-    }
+mod common;
 
-    #[derive(Parser, Debug)]
-    enum Commands {
-        Team {
-            #[clap(subcommand)]
-            command: TeamCommands,
-        },
-    }
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{method, path, query_param},
+};
 
-    #[derive(Parser, Debug)]
-    enum TeamCommands {
-        List {
-            #[clap(short, long)]
-            order: Option<String>,
-            #[clap(short = 's', long)]
-            offset: Option<u32>,
-            #[clap(short, long)]
-            count: Option<u32>,
-            #[clap(short, long)]
-            format: Option<String>,
-        },
-    }
-
-    // Test basic list command
-    let args = Cli::try_parse_from(["prog", "team", "list"]).unwrap();
-    match args.command {
-        Commands::Team { command } => match command {
-            TeamCommands::List {
-                order,
-                offset,
-                count,
-                format,
-            } => {
-                assert_eq!(order, None);
-                assert_eq!(offset, None);
-                assert_eq!(count, None);
-                assert_eq!(format, None);
-            }
-        },
-    }
-
-    // Test with all parameters
-    let args = Cli::try_parse_from([
-        "prog", "team", "list", "--order", "asc", "--offset", "10", "--count", "50", "--format",
-        "json",
-    ])
-    .unwrap();
-    match args.command {
-        Commands::Team { command } => match command {
-            TeamCommands::List {
-                order,
-                offset,
-                count,
-                format,
-            } => {
-                assert_eq!(order, Some("asc".to_string()));
-                assert_eq!(offset, Some(10));
-                assert_eq!(count, Some(50));
-                assert_eq!(format, Some("json".to_string()));
-            }
-        },
-    }
+#[tokio::test]
+async fn default_list_uses_table_output() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v2/teams"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!([])))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let output = common::run(&server, &["team", "list"]).await;
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(output.stdout, b"No teams found.\n");
 }
 
-#[test]
-fn test_team_list_with_pagination() {
-    #[derive(Parser, Debug)]
-    struct Cli {
-        #[clap(subcommand)]
-        command: TeamCommands,
-    }
-
-    #[derive(Parser, Debug)]
-    enum TeamCommands {
-        List {
-            #[clap(short = 's', long)]
-            offset: Option<u32>,
-            #[clap(short, long)]
-            count: Option<u32>,
-        },
-    }
-
-    // Test offset and count
-    let args = Cli::try_parse_from(["prog", "list", "-s", "20", "-c", "30"]).unwrap();
-    match args.command {
-        TeamCommands::List { offset, count } => {
-            assert_eq!(offset, Some(20));
-            assert_eq!(count, Some(30));
-        }
-    }
-
-    // Test long form
-    let args = Cli::try_parse_from(["prog", "list", "--offset", "100", "--count", "10"]).unwrap();
-    match args.command {
-        TeamCommands::List { offset, count } => {
-            assert_eq!(offset, Some(100));
-            assert_eq!(count, Some(10));
-        }
-    }
-}
-
-#[test]
-fn test_team_list_alias() {
-    #[derive(Parser, Debug)]
-    struct Cli {
-        #[clap(subcommand)]
-        command: TeamCommands,
-    }
-
-    #[derive(Parser, Debug)]
-    enum TeamCommands {
-        #[clap(alias = "ls")]
-        List,
-    }
-
-    // Test alias 'ls'
-    let args = Cli::try_parse_from(["prog", "ls"]).unwrap();
-    match args.command {
-        TeamCommands::List => {
-            // Command parsed successfully
-        }
-    }
+#[tokio::test]
+async fn list_alias_forwards_pagination_and_quotes_csv() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/v2/teams"))
+        .and(query_param("order", "desc"))
+        .and(query_param("offset", "3"))
+        .and(query_param("count", "2"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(serde_json::json!([{
+                "id": 7, "name": "QA, \"R&D\"", "members": [],
+                "created": "2024-01-01T00:00:00Z", "updated": "2024-01-02T00:00:00Z"
+            }])),
+        )
+        .expect(1)
+        .mount(&server)
+        .await;
+    let output = common::run(
+        &server,
+        &[
+            "team", "ls", "-o", "desc", "-s", "3", "-c", "2", "-f", "csv",
+        ],
+    )
+    .await;
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        concat!(
+            "id,name,member_count,created,updated\n",
+            "7,\"QA, \"\"R&D\"\"\",0,2024-01-01 00:00:00,2024-01-02 00:00:00\n"
+        )
+    );
 }

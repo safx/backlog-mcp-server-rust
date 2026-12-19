@@ -3,20 +3,42 @@
 //! This module provides handlers for issue modification operations.
 //! All functions require the `issue_writable` feature flag.
 
-use crate::commands::common::CliResult;
+use super::parse_csv_ids;
+use crate::commands::common::{CliResult, date_to_start_of_day};
 use backlog_api_client::ProjectIdOrKey;
 use backlog_api_client::client::BacklogApiClient;
 use backlog_core::IssueKey;
 use backlog_core::identifier::{
-    CategoryId, IssueTypeId, MilestoneId, PriorityId, ResolutionId, UserId,
+    CategoryId, CustomFieldId, IssueTypeId, MilestoneId, PriorityId, ResolutionId, UserId,
 };
+use backlog_issue::models::CustomFieldInput;
 use backlog_issue::{AddIssueParamsBuilder, DeleteIssueParams, UpdateIssueParamsBuilder};
 use blg::custom_fields;
+use std::collections::HashMap;
+use std::path::Path;
+
+fn parse_custom_fields(
+    args: &[String],
+    path: Option<&Path>,
+) -> CliResult<Option<HashMap<CustomFieldId, CustomFieldInput>>> {
+    let fields = if let Some(path) = path {
+        let path = path
+            .to_str()
+            .ok_or_else(|| anyhow::anyhow!("Invalid UTF-8 in file path: {path:?}"))?;
+        custom_fields::parse_custom_fields_json(path)
+            .map_err(|e| anyhow::anyhow!("Error parsing custom fields JSON: {e}"))?
+    } else if !args.is_empty() {
+        custom_fields::parse_custom_field_args(args)
+            .map_err(|e| anyhow::anyhow!("Error parsing custom fields: {e}"))?
+    } else {
+        return Ok(None);
+    };
+    Ok(Some(fields))
+}
 
 /// Create a new issue
 ///
 /// Corresponds to `POST /api/v2/issues`
-#[cfg(feature = "issue_writable")]
 pub async fn create(
     client: &BacklogApiClient,
     args: crate::commands::issue::args::CreateIssueArgs,
@@ -25,21 +47,20 @@ pub async fn create(
 
     let project_id_or_key = args.project_id.parse::<ProjectIdOrKey>()?;
     let project_id = match project_id_or_key {
-        ProjectIdOrKey::Id(id) => id,
+        ProjectIdOrKey::Id(id) | ProjectIdOrKey::EitherIdOrKey(id, _) => id,
         ProjectIdOrKey::Key(_) => {
             anyhow::bail!("Project key not supported for issue creation. Please use project ID.");
         }
-        ProjectIdOrKey::EitherIdOrKey(id, _) => id,
     };
 
     let mut builder = AddIssueParamsBuilder::default();
     builder
         .project_id(project_id)
-        .summary(&args.summary)
+        .summary(args.summary)
         .issue_type_id(IssueTypeId::new(args.issue_type_id))
         .priority_id(PriorityId::new(args.priority_id));
 
-    if let Some(description) = &args.description {
+    if let Some(description) = args.description {
         builder.description(description);
     }
 
@@ -47,54 +68,23 @@ pub async fn create(
         builder.assignee_id(UserId::new(assignee_id));
     }
 
-    if let Some(_due_date) = &args.due_date {
-        // Due date parsing would need proper DateTime conversion
-        // For now, skip this implementation detail
+    if let Some(due_date) = args.due_date {
+        builder.due_date(date_to_start_of_day(due_date));
+    }
+    if let Some(categories) = args.category_ids {
+        builder.category_id(parse_csv_ids::<CategoryId>(&categories, |id| {
+            format!("Invalid category ID in --category-ids: '{id}'")
+        })?);
+    }
+    if let Some(milestones) = args.milestone_ids {
+        builder.milestone_id(parse_csv_ids::<MilestoneId>(&milestones, |id| {
+            format!("Invalid milestone ID in --milestone-ids: '{id}'")
+        })?);
     }
 
-    if let Some(category_str) = &args.category_ids {
-        let category_ids: Result<Vec<CategoryId>, _> = category_str
-            .split(',')
-            .map(|s| s.trim().parse::<u32>().map(CategoryId::new))
-            .collect();
-        if let Ok(ids) = category_ids {
-            builder.category_id(ids);
-        }
-    }
-
-    if let Some(milestone_str) = &args.milestone_ids {
-        let milestone_ids: Result<Vec<MilestoneId>, _> = milestone_str
-            .split(',')
-            .map(|s| s.trim().parse::<u32>().map(MilestoneId::new))
-            .collect();
-        if let Ok(ids) = milestone_ids {
-            builder.milestone_id(ids);
-        }
-    }
-
-    // Handle custom fields
-    let custom_fields_map = if let Some(json_path) = &args.custom_fields_json {
-        let path_str = json_path
-            .to_str()
-            .ok_or_else(|| anyhow::anyhow!("Invalid UTF-8 in file path: {:?}", json_path))?;
-        match custom_fields::parse_custom_fields_json(path_str) {
-            Ok(fields) => Some(fields),
-            Err(e) => {
-                anyhow::bail!("Error parsing custom fields JSON: {e}");
-            }
-        }
-    } else if !args.custom_fields.is_empty() {
-        match custom_fields::parse_custom_field_args(&args.custom_fields) {
-            Ok(fields) => Some(fields),
-            Err(e) => {
-                anyhow::bail!("Error parsing custom fields: {e}");
-            }
-        }
-    } else {
-        None
-    };
-
-    if let Some(fields) = custom_fields_map {
+    if let Some(fields) =
+        parse_custom_fields(&args.custom_fields, args.custom_fields_json.as_deref())?
+    {
         builder.custom_fields(fields);
     }
 
@@ -112,7 +102,6 @@ pub async fn create(
 /// Update an existing issue
 ///
 /// Corresponds to `PATCH /api/v2/issues/:issueIdOrKey`
-#[cfg(feature = "issue_writable")]
 pub async fn update(
     client: &BacklogApiClient,
     args: crate::commands::issue::args::UpdateIssueArgs,
@@ -126,11 +115,11 @@ pub async fn update(
     let mut builder = UpdateIssueParamsBuilder::default();
     builder.issue_id_or_key(issue_id_or_key);
 
-    if let Some(summary) = &args.summary {
+    if let Some(summary) = args.summary {
         builder.summary(summary);
     }
 
-    if let Some(description) = &args.description {
+    if let Some(description) = args.description {
         builder.description(description);
     }
 
@@ -142,7 +131,7 @@ pub async fn update(
         builder.priority_id(PriorityId::new(priority_id));
     }
 
-    if let Some(status_id) = &args.status_id {
+    if let Some(status_id) = args.status_id {
         builder.status_id(status_id);
     }
 
@@ -154,33 +143,17 @@ pub async fn update(
         builder.resolution_id(ResolutionId::new(resolution_id));
     }
 
-    if let Some(comment) = &args.comment {
+    if let Some(due_date) = args.due_date {
+        builder.due_date(date_to_start_of_day(due_date));
+    }
+
+    if let Some(comment) = args.comment {
         builder.comment(comment);
     }
 
-    // Handle custom fields
-    let custom_fields_map = if let Some(json_path) = &args.custom_fields_json {
-        let path_str = json_path
-            .to_str()
-            .ok_or_else(|| anyhow::anyhow!("Invalid UTF-8 in file path: {:?}", json_path))?;
-        match custom_fields::parse_custom_fields_json(path_str) {
-            Ok(fields) => Some(fields),
-            Err(e) => {
-                anyhow::bail!("Error parsing custom fields JSON: {e}");
-            }
-        }
-    } else if !args.custom_fields.is_empty() {
-        match custom_fields::parse_custom_field_args(&args.custom_fields) {
-            Ok(fields) => Some(fields),
-            Err(e) => {
-                anyhow::bail!("Error parsing custom fields: {e}");
-            }
-        }
-    } else {
-        None
-    };
-
-    if let Some(fields) = custom_fields_map {
+    if let Some(fields) =
+        parse_custom_fields(&args.custom_fields, args.custom_fields_json.as_deref())?
+    {
         builder.custom_fields(fields);
     }
 
@@ -197,7 +170,6 @@ pub async fn update(
 /// Delete an issue
 ///
 /// Corresponds to `DELETE /api/v2/issues/:issueKey`
-#[cfg(feature = "issue_writable")]
 pub async fn delete(client: &BacklogApiClient, issue_key: String) -> CliResult<()> {
     println!("Deleting issue: {issue_key}");
 

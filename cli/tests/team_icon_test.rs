@@ -1,80 +1,36 @@
-use clap::Parser;
+#![cfg(feature = "team")]
 
-#[test]
-fn test_team_icon_command_parsing() {
-    #[derive(Parser, Debug)]
-    struct Cli {
-        #[clap(subcommand)]
-        command: Commands,
+mod common;
+
+use wiremock::{
+    Mock, MockServer, ResponseTemplate,
+    matchers::{method, path},
+};
+
+#[tokio::test]
+async fn icon_requires_a_destination_and_writes_the_downloaded_bytes() {
+    let server = MockServer::start().await;
+    let invalid = common::run(&server, &["team", "icon", "123"]).await;
+    assert_eq!(invalid.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&invalid.stderr).contains("--output"));
+    assert!(server.received_requests().await.unwrap().is_empty());
+
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("team.png");
+    let icon = b"\x89PNG\r\n\x1a\n";
+    Mock::given(method("GET"))
+        .and(path("/api/v2/teams/123/icon"))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(icon.as_slice(), "image/png"))
+        .expect(2)
+        .mount(&server)
+        .await;
+    for flag in ["--output", "-o"] {
+        let output = common::run(
+            &server,
+            &["team", "icon", "123", flag, file.to_str().unwrap()],
+        )
+        .await;
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(std::fs::read(&file).unwrap(), icon);
     }
-
-    #[derive(Parser, Debug)]
-    enum Commands {
-        Team {
-            #[clap(subcommand)]
-            command: TeamCommands,
-        },
-    }
-
-    #[derive(Parser, Debug)]
-    enum TeamCommands {
-        Icon {
-            team_id: u32,
-            #[clap(short, long)]
-            output: String,
-        },
-    }
-
-    // Test basic icon command
-    let args =
-        Cli::try_parse_from(["prog", "team", "icon", "123", "--output", "team_icon.png"]).unwrap();
-    match args.command {
-        Commands::Team { command } => match command {
-            TeamCommands::Icon { team_id, output } => {
-                assert_eq!(team_id, 123);
-                assert_eq!(output, "team_icon.png");
-            }
-        },
-    }
-
-    // Test short form
-    let args = Cli::try_parse_from(["prog", "team", "icon", "456", "-o", "icon.gif"]).unwrap();
-    match args.command {
-        Commands::Team { command } => match command {
-            TeamCommands::Icon { team_id, output } => {
-                assert_eq!(team_id, 456);
-                assert_eq!(output, "icon.gif");
-            }
-        },
-    }
-}
-
-#[test]
-fn test_team_icon_missing_args() {
-    #[derive(Parser, Debug)]
-    struct Cli {
-        #[clap(subcommand)]
-        command: TeamCommands,
-    }
-
-    #[derive(Parser, Debug)]
-    enum TeamCommands {
-        Icon {
-            team_id: u32,
-            #[clap(short, long)]
-            output: String,
-        },
-    }
-
-    // Missing output should fail
-    let result = Cli::try_parse_from(["prog", "icon", "123"]);
-    assert!(result.is_err());
-
-    // Missing team_id should fail
-    let result = Cli::try_parse_from(["prog", "icon", "--output", "icon.png"]);
-    assert!(result.is_err());
-
-    // No args should fail
-    let result = Cli::try_parse_from(["prog", "icon"]);
-    assert!(result.is_err());
 }

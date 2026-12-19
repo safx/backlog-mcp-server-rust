@@ -5,17 +5,18 @@
 //! - Getting comment details and notifications
 //! - Managing comment notifications
 
+use super::parse_issue;
 use crate::commands::common::CliResult;
-use anyhow::Context;
+use backlog_api_client::GetCommentNotificationsParams;
 use backlog_api_client::client::BacklogApiClient;
-use backlog_api_client::{
-    AddCommentParamsBuilder, AttachmentId, GetCommentNotificationsParams, IssueIdOrKey,
-};
-use backlog_core::IssueKey;
-use backlog_core::identifier::{CommentId, Identifier, UserId};
-use backlog_issue::{
-    AddCommentNotificationParams, CountCommentParams, DeleteCommentParams, GetCommentParams,
-    UpdateCommentParams,
+use backlog_core::identifier::{CommentId, Identifier};
+use backlog_issue::{CountCommentParams, GetCommentParams};
+#[cfg(feature = "issue_writable")]
+use {
+    super::parse_csv_ids,
+    backlog_api_client::{AddCommentParamsBuilder, AttachmentId},
+    backlog_core::identifier::UserId,
+    backlog_issue::{AddCommentNotificationParams, DeleteCommentParams, UpdateCommentParams},
 };
 
 /// Add a comment to an issue
@@ -31,41 +32,22 @@ pub async fn add_comment(
         args.issue_id_or_key, args.content
     );
 
-    let parsed_issue_id_or_key: IssueIdOrKey = args
-        .issue_id_or_key
-        .parse()
-        .with_context(|| format!("Failed to parse issue_id_or_key '{}'", args.issue_id_or_key))?;
+    let parsed_issue_id_or_key = parse_issue(&args.issue_id_or_key)?;
 
     let mut builder = AddCommentParamsBuilder::default();
     builder.issue_id_or_key(parsed_issue_id_or_key);
-    builder.content(&args.content);
+    builder.content(args.content);
 
-    // Parse notify_users if provided
-    if let Some(notify_str) = &args.notify_users {
-        let user_ids: Vec<UserId> = notify_str
-            .split(',')
-            .map(|s| {
-                s.trim()
-                    .parse::<u32>()
-                    .map(UserId::new)
-                    .with_context(|| format!("Invalid user ID in notify_users: '{}'", s.trim()))
-            })
-            .collect::<anyhow::Result<_>>()?;
-        builder.notified_user_id(user_ids);
+    if let Some(users) = args.notify_users {
+        builder.notified_user_id(parse_csv_ids::<UserId>(&users, |id| {
+            format!("Invalid user ID in notify_users: '{id}'")
+        })?);
     }
 
-    // Parse attachments if provided
-    if let Some(attach_str) = &args.attachments {
-        let attachment_ids: Vec<AttachmentId> = attach_str
-            .split(',')
-            .map(|s| {
-                s.trim()
-                    .parse::<u32>()
-                    .map(AttachmentId::new)
-                    .with_context(|| format!("Invalid attachment ID: '{}'", s.trim()))
-            })
-            .collect::<anyhow::Result<_>>()?;
-        builder.attachment_id(attachment_ids);
+    if let Some(attachments) = args.attachments {
+        builder.attachment_id(parse_csv_ids::<AttachmentId>(&attachments, |id| {
+            format!("Invalid attachment ID: '{id}'")
+        })?);
     }
 
     let params = builder.build()?;
@@ -90,7 +72,7 @@ pub async fn update_comment(
     args: crate::commands::issue::args::UpdateCommentArgs,
 ) -> CliResult<()> {
     let params = UpdateCommentParams {
-        issue_id_or_key: args.issue_id.parse::<IssueKey>()?.into(),
+        issue_id_or_key: parse_issue(&args.issue_id)?,
         comment_id: CommentId::new(args.comment_id),
         content: args.content,
     };
@@ -112,7 +94,7 @@ pub async fn delete_comment(
     args: crate::commands::issue::args::DeleteCommentArgs,
 ) -> CliResult<()> {
     let params = DeleteCommentParams {
-        issue_id_or_key: args.issue_id.parse::<IssueKey>()?.into(),
+        issue_id_or_key: parse_issue(&args.issue_id)?,
         comment_id: CommentId::new(args.comment_id),
     };
 
@@ -130,9 +112,7 @@ pub async fn delete_comment(
 pub async fn count_comment(client: &BacklogApiClient, issue_id_or_key: String) -> CliResult<()> {
     println!("Counting comments for issue: {issue_id_or_key}");
 
-    let parsed_issue_id_or_key: IssueIdOrKey = issue_id_or_key
-        .parse()
-        .with_context(|| format!("Failed to parse issue_id_or_key '{issue_id_or_key}'"))?;
+    let parsed_issue_id_or_key = parse_issue(&issue_id_or_key)?;
 
     let response = client
         .issue()
@@ -155,9 +135,7 @@ pub async fn get_comment(
 ) -> CliResult<()> {
     println!("Getting comment {comment_id} for issue: {issue_id_or_key}");
 
-    let parsed_issue_id_or_key: IssueIdOrKey = issue_id_or_key
-        .parse()
-        .with_context(|| format!("Failed to parse issue_id_or_key '{issue_id_or_key}'"))?;
+    let parsed_issue_id_or_key = parse_issue(&issue_id_or_key)?;
 
     let comment_id = CommentId::new(comment_id);
 
@@ -196,9 +174,7 @@ pub async fn get_comment_notifications(
 ) -> CliResult<()> {
     println!("Getting notifications for comment {comment_id} in issue: {issue_id_or_key}");
 
-    let parsed_issue_id_or_key: IssueIdOrKey = issue_id_or_key
-        .parse()
-        .with_context(|| format!("Failed to parse issue_id_or_key '{issue_id_or_key}'"))?;
+    let parsed_issue_id_or_key = parse_issue(&issue_id_or_key)?;
 
     let comment_id = CommentId::new(comment_id);
 
@@ -243,23 +219,11 @@ pub async fn add_comment_notification(
 ) -> CliResult<()> {
     println!("Adding notifications to comment {comment_id} in issue: {issue_id_or_key}");
 
-    let parsed_issue_id_or_key: IssueIdOrKey = issue_id_or_key
-        .parse()
-        .with_context(|| format!("Failed to parse issue_id_or_key '{issue_id_or_key}'"))?;
+    let parsed_issue_id_or_key = parse_issue(&issue_id_or_key)?;
 
     let comment_id = CommentId::new(comment_id);
 
-    // Parse user IDs from comma-separated string
-    let user_ids: Vec<UserId> = users
-        .split(',')
-        .map(|id_str| {
-            id_str
-                .trim()
-                .parse::<u32>()
-                .map(UserId::new)
-                .with_context(|| format!("Invalid user ID '{}'", id_str.trim()))
-        })
-        .collect::<anyhow::Result<_>>()?;
+    let user_ids = parse_csv_ids::<UserId>(&users, |id| format!("Invalid user ID '{id}'"))?;
 
     let params = AddCommentNotificationParams::new(parsed_issue_id_or_key, comment_id, user_ids);
 

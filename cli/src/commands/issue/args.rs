@@ -165,6 +165,7 @@ pub struct DownloadAttachmentArgs {
     pub output: PathBuf,
 }
 
+#[cfg(feature = "issue_writable")]
 #[derive(Args, Debug)]
 pub struct AddCommentArgs {
     /// The ID or key of the issue (e.g., "PROJECT-123" or "12345")
@@ -223,6 +224,7 @@ pub struct DeleteAttachmentArgs {
     pub attachment_id: u32,
 }
 
+#[cfg(feature = "issue_writable")]
 #[derive(Args, Debug)]
 pub struct CreateIssueArgs {
     /// Project ID or Key
@@ -251,7 +253,7 @@ pub struct CreateIssueArgs {
 
     /// Due date (YYYY-MM-DD format)
     #[arg(long)]
-    pub due_date: Option<String>,
+    pub due_date: Option<chrono::NaiveDate>,
 
     /// Category IDs (comma-separated)
     #[arg(short, long)]
@@ -284,6 +286,7 @@ pub struct CreateIssueArgs {
     pub custom_fields_json: Option<std::path::PathBuf>,
 }
 
+#[cfg(feature = "issue_writable")]
 #[derive(Args, Debug)]
 pub struct UpdateIssueArgs {
     /// Issue ID or Key
@@ -319,7 +322,7 @@ pub struct UpdateIssueArgs {
 
     /// Due date (YYYY-MM-DD format)
     #[arg(long)]
-    pub due_date: Option<String>,
+    pub due_date: Option<chrono::NaiveDate>,
 
     /// Comment to add with the update
     #[arg(short, long)]
@@ -338,6 +341,7 @@ pub struct UpdateIssueArgs {
     pub custom_fields_json: Option<std::path::PathBuf>,
 }
 
+#[cfg(feature = "issue_writable")]
 #[derive(Args, Debug)]
 pub struct DeleteIssueArgs {
     /// Issue Key (e.g., "PROJECT-123")

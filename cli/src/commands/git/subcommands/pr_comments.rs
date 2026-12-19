@@ -1,9 +1,11 @@
 use crate::commands::common::CliResult;
 use anyhow::Context;
+#[cfg(feature = "git_writable")]
+use backlog_api_client::PullRequestCommentId;
 use backlog_api_client::{
-    ProjectIdOrKey, PullRequestCommentId, PullRequestNumber, RepositoryIdOrName,
-    client::BacklogApiClient,
+    ProjectIdOrKey, PullRequestNumber, RepositoryIdOrName, client::BacklogApiClient,
 };
+#[cfg(feature = "git_writable")]
 use backlog_core::identifier::Identifier;
 
 pub(crate) async fn comment_count(

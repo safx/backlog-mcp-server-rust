@@ -453,16 +453,6 @@ pub async fn execute(client: &BacklogApiClient, args: ProjectArgs) -> CliResult<
             project_id_or_key,
             human_readable,
         } => subcommands::misc::disk_usage(client, &project_id_or_key, human_readable).await?,
-
-        // Fallback for disabled write features
-        #[cfg(not(feature = "project_writable"))]
-        _ => {
-            anyhow::bail!(
-                "This command requires write access to projects and is not available. \
-                Please build with the 'project_writable' feature flag:\n\
-                cargo build --package blg --features project_writable"
-            );
-        }
     }
     Ok(())
 }

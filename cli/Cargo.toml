@@ -32,7 +32,7 @@ chrono = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
-prettytable-rs = "0.10"
+prettytable-rs = { version = "0.10", optional = true }
 anyhow = "1"
 tempfile = { workspace = true, optional = true }
 
@@ -51,17 +51,18 @@ document = ["backlog-api-client/document", "dep:tempfile"]
 file = ["backlog-api-client/file"]
 wiki = ["backlog-api-client/wiki", "dep:tempfile"]
 activity = ["backlog-api-client/activity"]
-team = ["backlog-api-client/team"]
+team = ["backlog-api-client/team", "dep:prettytable-rs"]
 star = ["backlog-api-client/star"]
 rate-limit = ["backlog-api-client/rate-limit"]
 watching = ["backlog-api-client/watching"]
-webhook = ["backlog-api-client/webhook"]
+webhook = ["backlog-api-client/webhook", "dep:prettytable-rs"]
 all = ["git", "issue", "project", "space", "user", "document", "file", "wiki", "activity", "team", "star", "rate-limit", "watching", "webhook"]
 issue_writable = ["backlog-api-client/issue_writable"]
 project_writable = ["backlog-api-client/project_writable"]
 space_writable = ["backlog-api-client/space_writable"]
 git_writable = ["backlog-api-client/git_writable"]
-wiki_writable = ["backlog-api-client/wiki_writable"]
+# Wiki attachments are uploaded through the space API before they are linked.
+wiki_writable = ["backlog-api-client/wiki_writable", "backlog-space/writable"]
 team_writable = ["backlog-api-client/team_writable"]
 star_writable = ["backlog-api-client/star_writable"]
 user_writable = ["backlog-api-client/user_writable"]

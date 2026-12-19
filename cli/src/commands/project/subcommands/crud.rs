@@ -5,11 +5,9 @@ use anyhow::Context;
 use backlog_api_client::client::BacklogApiClient;
 use backlog_core::ProjectIdOrKey;
 
-#[cfg(feature = "project_writable")]
 use backlog_project::api::{AddProjectParams, DeleteProjectParams, UpdateProjectParams};
 
 /// Add a new project
-#[cfg(feature = "project_writable")]
 #[allow(clippy::too_many_arguments)]
 pub async fn add(
     client: &BacklogApiClient,
@@ -100,7 +98,6 @@ pub async fn add(
 }
 
 /// Update project settings
-#[cfg(feature = "project_writable")]
 #[allow(clippy::too_many_arguments)]
 pub async fn update(
     client: &BacklogApiClient,
@@ -212,7 +209,6 @@ pub async fn update(
 }
 
 /// Delete a project
-#[cfg(feature = "project_writable")]
 pub async fn delete(client: &BacklogApiClient, project_id_or_key: &str) -> CliResult<()> {
     println!("Deleting project: {project_id_or_key}");
     println!("⚠️  WARNING: This will permanently delete the project and all associated data!");

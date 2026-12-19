@@ -147,16 +147,6 @@ pub async fn execute(client: &BacklogApiClient, args: IssueArgs) -> CliResult<()
         IssueCommands::AddRecentlyViewed { issue_id_or_key } => {
             subcommands::list::add_recently_viewed(client, issue_id_or_key).await?
         }
-
-        // Fallback for disabled write features
-        #[cfg(not(feature = "issue_writable"))]
-        _ => {
-            anyhow::bail!(
-                "This command requires write access to issues and is not available. \
-                Please build with the 'issue_writable' feature flag:\n\
-                cargo build --package blg --features issue_writable"
-            );
-        }
     }
     Ok(())
 }

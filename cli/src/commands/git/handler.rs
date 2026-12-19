@@ -138,12 +138,6 @@ pub async fn execute_pr(client: &BacklogApiClient, args: PrArgs) -> CliResult<()
             )
             .await?;
         }
-        #[cfg(not(feature = "git_writable"))]
-        _ => {
-            anyhow::bail!(
-                "This command requires write access. Please rebuild with --features git_writable"
-            );
-        }
     }
     Ok(())
 }

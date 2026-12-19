@@ -3,6 +3,7 @@
 //! Each module handles a specific category of project commands.
 
 pub mod categories;
+#[cfg(feature = "project_writable")]
 pub mod crud;
 pub mod custom_fields;
 pub mod issue_types;

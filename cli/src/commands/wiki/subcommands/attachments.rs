@@ -1,13 +1,16 @@
 use crate::commands::{attachment_download::save_attachment, common::CliResult};
-use anyhow::Context;
 use backlog_api_client::client::BacklogApiClient;
-use backlog_core::identifier::{AttachmentId, Identifier, WikiAttachmentId, WikiId};
-use backlog_space::UploadAttachmentParams;
-use backlog_wiki::{
-    AttachFilesToWikiParams, DeleteWikiAttachmentParams, DownloadWikiAttachmentParams,
-    GetWikiAttachmentListParams,
+use backlog_core::identifier::{Identifier, WikiAttachmentId, WikiId};
+use backlog_wiki::{DownloadWikiAttachmentParams, GetWikiAttachmentListParams};
+
+#[cfg(feature = "wiki_writable")]
+use {
+    anyhow::Context,
+    backlog_core::identifier::AttachmentId,
+    backlog_space::UploadAttachmentParams,
+    backlog_wiki::{AttachFilesToWikiParams, DeleteWikiAttachmentParams},
+    std::path::PathBuf,
 };
-use std::path::PathBuf;
 
 /// List attachments for a wiki page
 pub(crate) async fn list_attachments(client: &BacklogApiClient, wiki_id: u32) -> CliResult<()> {
@@ -77,7 +80,7 @@ pub(crate) async fn attach_file(
 
     // Step 1: Upload file to space to get attachment ID
     println!("📤 Uploading file: {}", file_path.display());
-    let upload_params = UploadAttachmentParams::new(file_path.clone());
+    let upload_params = UploadAttachmentParams::new(file_path);
 
     let attachment = client.space().upload_attachment(upload_params).await?;
     println!("✅ File uploaded successfully");

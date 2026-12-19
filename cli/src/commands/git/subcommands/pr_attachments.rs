@@ -5,6 +5,7 @@ use backlog_api_client::{
     ProjectIdOrKey, PullRequestAttachmentId, PullRequestNumber, RepositoryIdOrName,
     client::BacklogApiClient,
 };
+#[cfg(feature = "git_writable")]
 use backlog_core::identifier::Identifier;
 use tokio::fs;
 

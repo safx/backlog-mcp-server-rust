@@ -3,7 +3,9 @@
 use crate::commands::common::CliResult;
 use anyhow::Context;
 use backlog_api_client::client::BacklogApiClient;
-use backlog_core::{ProjectIdOrKey, identifier::StatusId};
+use backlog_core::ProjectIdOrKey;
+#[cfg(feature = "project_writable")]
+use backlog_core::identifier::StatusId;
 use backlog_project::GetStatusListParams;
 
 #[cfg(feature = "project_writable")]

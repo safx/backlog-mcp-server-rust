@@ -14,6 +14,17 @@ use backlog_core::identifier::{ProjectId, StatusId, UserId};
 use backlog_issue::GetRecentlyViewedIssuesParamsBuilder;
 use chrono::NaiveDate;
 
+fn parse_ids<T: From<u32>>(ids: &[String]) -> CliResult<Vec<T>> {
+    ids.iter()
+        .map(|id| Ok(T::from(id.parse::<u32>()?)))
+        .collect()
+}
+
+fn parse_date(value: &str, option: &str) -> CliResult<NaiveDate> {
+    NaiveDate::parse_from_str(value, "%Y-%m-%d")
+        .with_context(|| format!("Invalid {option} format: {value}"))
+}
+
 /// Show details of a specific issue
 ///
 /// Corresponds to `GET /api/v2/issues/:issueIdOrKey`
@@ -39,54 +50,38 @@ pub async fn list(
     println!("Listing issues with params: {params:?}");
     let mut builder = GetIssueListParamsBuilder::default();
 
-    if let Some(p_ids) = params.project_id {
-        let parsed_ids: std::result::Result<Vec<ProjectId>, _> = p_ids
-            .iter()
-            .map(|s| s.parse::<u32>().map(ProjectId::from))
-            .collect();
-        builder.project_id(parsed_ids?);
+    if let Some(ids) = params.project_id {
+        builder.project_id(parse_ids::<ProjectId>(&ids)?);
     }
-    if let Some(a_ids) = params.assignee_id {
-        let parsed_ids: std::result::Result<Vec<UserId>, _> = a_ids
-            .iter()
-            .map(|s| s.parse::<u32>().map(UserId::from))
-            .collect();
-        builder.assignee_id(parsed_ids?);
+    if let Some(ids) = params.assignee_id {
+        builder.assignee_id(parse_ids::<UserId>(&ids)?);
     }
-    if let Some(s_ids) = params.status_id {
-        let parsed_ids: std::result::Result<Vec<StatusId>, _> = s_ids
-            .iter()
-            .map(|s| s.parse::<u32>().map(StatusId::from))
-            .collect();
-        builder.status_id(parsed_ids?);
+    if let Some(ids) = params.status_id {
+        builder.status_id(parse_ids::<StatusId>(&ids)?);
     }
     if let Some(keyword) = params.keyword {
         builder.keyword(keyword);
     }
-    builder.count(params.count); // count has a default_value_t
+    builder.count(params.count);
 
     // Handle date range parameters
     if let Some(start_date_since) = params.start_date_since {
-        let date = NaiveDate::parse_from_str(&start_date_since, "%Y-%m-%d")
-            .with_context(|| format!("Invalid start-date-since format: {start_date_since}"))?;
+        let date = parse_date(&start_date_since, "start-date-since")?;
         let datetime = date_to_start_of_day(date);
         builder.start_date_since(ApiDate::from(datetime));
     }
     if let Some(start_date_until) = params.start_date_until {
-        let date = NaiveDate::parse_from_str(&start_date_until, "%Y-%m-%d")
-            .with_context(|| format!("Invalid start-date-until format: {start_date_until}"))?;
+        let date = parse_date(&start_date_until, "start-date-until")?;
         let datetime = date_to_end_of_day(date);
         builder.start_date_until(ApiDate::from(datetime));
     }
     if let Some(due_date_since) = params.due_date_since {
-        let date = NaiveDate::parse_from_str(&due_date_since, "%Y-%m-%d")
-            .with_context(|| format!("Invalid due-date-since format: {due_date_since}"))?;
+        let date = parse_date(&due_date_since, "due-date-since")?;
         let datetime = date_to_start_of_day(date);
         builder.due_date_since(ApiDate::from(datetime));
     }
     if let Some(due_date_until) = params.due_date_until {
-        let date = NaiveDate::parse_from_str(&due_date_until, "%Y-%m-%d")
-            .with_context(|| format!("Invalid due-date-until format: {due_date_until}"))?;
+        let date = parse_date(&due_date_until, "due-date-until")?;
         let datetime = date_to_end_of_day(date);
         builder.due_date_until(ApiDate::from(datetime));
     }

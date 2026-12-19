@@ -1,4 +1,5 @@
 use clap::{Args, Parser};
+#[cfg(feature = "wiki_writable")]
 use std::path::PathBuf;
 
 #[cfg(feature = "wiki")]

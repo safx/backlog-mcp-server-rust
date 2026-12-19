@@ -8,29 +8,26 @@
 
 -   Rust and Cargo: Ensure you have a recent version of Rust and Cargo installed. You can get them from [rustup.rs](https://rustup.rs/).
 
-### Build Command
+### Choosing commands at build time
 
-To build the `blg` executable, navigate to the workspace root (`/Users/mac/src/_mydev/backlog-api-client`) and run:
-
-```bash
-cargo build --package blg --features "git issue project space"
-```
-
-For write operations (creating/updating/deleting resources), add the corresponding writable features:
+Run these commands from the workspace root or from `cli/`. The default build includes all read and write commands.
 
 ```bash
-cargo build --package blg --features "git git_writable issue issue_writable project project_writable space wiki wiki_writable"
+cargo build --locked -p blg
+
+# All read-only commands
+cargo build --locked -p blg --no-default-features --features all
+
+# Read issues and projects, and allow issue changes
+cargo build --locked -p blg --no-default-features --features issue,project,issue_writable
+
+# Read and edit wikis, including attachments
+cargo build --locked -p blg --no-default-features --features wiki,wiki_writable
 ```
 
-Alternatively, if you are in the `cli` directory:
+Use `--no-default-features` when selecting a subset. Pair a domain with its `_writable` feature to enable changes. Stars have only write commands, so they require both `star` and `star_writable`. Wiki attachments use the space upload API internally. Enabling `wiki_writable` does not expose space commands.
 
-```bash
-cargo build --features "git issue project space" 
-# Or with writable features:
-cargo build --features "git git_writable issue issue_writable project project_writable space wiki wiki_writable" 
-```
-
-The `git`, `issue`, `project`, `space`, and `wiki` features are required to build the `blg` binary with functionality. Add `project_writable` for project management operations like category creation/deletion, `issue_writable` for issue operations like linking shared files, `git_writable` for pull request update operations, and `wiki_writable` for wiki page update operations. The executable will be located at `target/debug/blg` (or `target/release/blg` if you add `--release`).
+Run `target/debug/blg --help` from the workspace root to see the commands in your build. With `--release`, the executable is `target/release/blg`.
 
 ## Configuration
 
@@ -172,7 +169,14 @@ blg document delete 0195faa11fcb7aaab4c4005a7ada4b6f
 **Issue Management:**
 ```bash
 # List issues for a project
-blg issue list --project-id MYPROJ 
+blg issue list --project-id 123
+
+# Create an issue with a due date and multiple categories
+blg issue create --project-id 123 --summary "Review notes" --issue-type-id 1 --priority-id 2 \
+  --due-date 2027-01-31 --category-ids 5,7
+
+# Change the due date of an existing issue
+blg issue update MYPROJ-101 --due-date 2027-02-03
 
 # Show details of a specific issue
 blg issue show MYPROJ-101

@@ -3,7 +3,9 @@
 use crate::commands::common::CliResult;
 use anyhow::Context;
 use backlog_api_client::client::BacklogApiClient;
-use backlog_core::{ProjectIdOrKey, identifier::TeamId};
+use backlog_core::ProjectIdOrKey;
+#[cfg(feature = "project_writable")]
+use backlog_core::identifier::TeamId;
 use backlog_project::GetProjectTeamListParams;
 
 #[cfg(feature = "project_writable")]

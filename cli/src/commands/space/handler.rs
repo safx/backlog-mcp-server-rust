@@ -27,14 +27,6 @@ pub async fn execute(client: &BacklogApiClient, space_args: SpaceArgs) -> CliRes
         SpaceCommands::UpdateNotification { content } => {
             subcommands::writable::update_notification(client, content).await?;
         }
-        #[cfg(not(feature = "space_writable"))]
-        _ => {
-            anyhow::bail!(
-                "This command requires write access to space and is not available. \
-                Please build with the 'space_writable' feature flag:\n\
-                cargo build --package blg --features space_writable"
-            );
-        }
     }
 
     Ok(())

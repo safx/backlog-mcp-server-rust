@@ -1,3 +1,5 @@
+//! Parse custom fields from individual CLI arguments or a JSON file.
+
 use backlog_core::identifier::{CustomFieldId, CustomFieldItemId};
 use backlog_issue::models::CustomFieldInput;
 use chrono::NaiveDate;
@@ -60,6 +62,7 @@ pub enum CustomFieldSpec {
     Text {
         value: String,
     },
+    #[serde(alias = "textarea")]
     TextArea {
         value: String,
     },
@@ -77,6 +80,7 @@ pub enum CustomFieldSpec {
         ids: Vec<u32>,
         other_value: Option<String>,
     },
+    #[serde(alias = "checkbox")]
     CheckBox {
         ids: Vec<u32>,
     },
@@ -87,42 +91,51 @@ pub enum CustomFieldSpec {
 }
 
 impl CustomFieldSpec {
-    /// Convert to CustomFieldInput
+    /// Converts this specification into an issue field value.
+    ///
+    /// # Errors
+    /// Returns an error if a date does not parse as a calendar date.
     pub fn to_input(&self) -> Result<CustomFieldInput, CustomFieldError> {
-        match self {
-            CustomFieldSpec::Text { value } => Ok(CustomFieldInput::Text(value.clone())),
-            CustomFieldSpec::TextArea { value } => Ok(CustomFieldInput::TextArea(value.clone())),
-            CustomFieldSpec::Numeric { value } => Ok(CustomFieldInput::Numeric(*value)),
-            CustomFieldSpec::Date { value } => {
-                let date = NaiveDate::parse_from_str(value, "%Y-%m-%d").map_err(|_| {
-                    CustomFieldError::InvalidDateFormat {
-                        value: value.clone(),
-                    }
-                })?;
-                Ok(CustomFieldInput::Date(date))
+        self.clone().into_input()
+    }
+
+    fn into_input(self) -> Result<CustomFieldInput, CustomFieldError> {
+        let item_ids = |ids: Vec<u32>| ids.into_iter().map(CustomFieldItemId::new).collect();
+        Ok(match self {
+            Self::Text { value } => CustomFieldInput::Text(value),
+            Self::TextArea { value } => CustomFieldInput::TextArea(value),
+            Self::Numeric { value } => CustomFieldInput::Numeric(value),
+            Self::Date { value } => {
+                let date = NaiveDate::parse_from_str(&value, "%Y-%m-%d")
+                    .map_err(|_| CustomFieldError::InvalidDateFormat { value })?;
+                CustomFieldInput::Date(date)
             }
-            CustomFieldSpec::SingleList { id, other_value } => Ok(CustomFieldInput::SingleList {
-                id: CustomFieldItemId::new(*id),
-                other_value: other_value.clone(),
-            }),
-            CustomFieldSpec::MultipleList { ids, other_value } => {
-                Ok(CustomFieldInput::MultipleList {
-                    ids: ids.iter().map(|&id| CustomFieldItemId::new(id)).collect(),
-                    other_value: other_value.clone(),
-                })
-            }
-            CustomFieldSpec::CheckBox { ids } => Ok(CustomFieldInput::CheckBox(
-                ids.iter().map(|&id| CustomFieldItemId::new(id)).collect(),
-            )),
-            CustomFieldSpec::Radio { id, other_value } => Ok(CustomFieldInput::Radio {
-                id: CustomFieldItemId::new(*id),
-                other_value: other_value.clone(),
-            }),
-        }
+            Self::SingleList { id, other_value } => CustomFieldInput::SingleList {
+                id: CustomFieldItemId::new(id),
+                other_value,
+            },
+            Self::MultipleList { ids, other_value } => CustomFieldInput::MultipleList {
+                ids: item_ids(ids),
+                other_value,
+            },
+            Self::CheckBox { ids } => CustomFieldInput::CheckBox(item_ids(ids)),
+            Self::Radio { id, other_value } => CustomFieldInput::Radio {
+                id: CustomFieldItemId::new(id),
+                other_value,
+            },
+        })
     }
 }
 
-// Helper functions for parsing IDs
+fn parse_field_id(input: &str) -> Result<CustomFieldId, CustomFieldError> {
+    input
+        .parse()
+        .map(CustomFieldId::new)
+        .map_err(|_| CustomFieldError::InvalidId {
+            input: input.to_owned(),
+        })
+}
+
 fn parse_list_ids(value: &str) -> Result<Vec<u32>, CustomFieldError> {
     if value.is_empty() {
         return Ok(Vec::new());
@@ -159,79 +172,61 @@ fn parse_single_id(value: &str) -> Result<u32, CustomFieldError> {
 /// - "5:multiple_list:100,200,300"
 /// - "6:checkbox:10,20,30"
 /// - "7:radio:400:Other value"
+///
+/// # Errors
+/// Returns an error for malformed arguments, unknown types, or invalid values.
 pub fn parse_custom_field_arg(
     arg: &str,
 ) -> Result<(CustomFieldId, CustomFieldInput), CustomFieldError> {
-    let parts: Vec<&str> = arg.splitn(4, ':').collect();
-
-    if parts.len() < 3 {
+    let mut parts = arg.splitn(4, ':');
+    let (Some(id), Some(field_type), Some(value)) = (parts.next(), parts.next(), parts.next())
+    else {
         return Err(CustomFieldError::InvalidFormat {
-            input: arg.to_string(),
+            input: arg.to_owned(),
         });
-    }
+    };
 
-    let id = parts[0]
-        .parse::<u32>()
-        .map_err(|_| CustomFieldError::InvalidId {
-            input: parts[0].to_string(),
-        })?;
-
-    let field_type = parts[1];
-    let value = parts[2];
-    let other_value = parts.get(3).map(|s| s.to_string());
-
-    let input = match field_type {
-        "text" => CustomFieldInput::Text(value.to_string()),
-        "textarea" => CustomFieldInput::TextArea(value.to_string()),
-        "numeric" => {
-            let num = value
-                .parse::<f64>()
+    let id = parse_field_id(id)?;
+    let other = parts.next();
+    let spec = match field_type {
+        "text" => CustomFieldSpec::Text {
+            value: value.to_owned(),
+        },
+        "textarea" => CustomFieldSpec::TextArea {
+            value: value.to_owned(),
+        },
+        "numeric" => CustomFieldSpec::Numeric {
+            value: value
+                .parse()
                 .map_err(|_| CustomFieldError::InvalidNumericValue {
-                    value: value.to_string(),
-                })?;
-            CustomFieldInput::Numeric(num)
-        }
-        "date" => {
-            let date = NaiveDate::parse_from_str(value, "%Y-%m-%d").map_err(|_| {
-                CustomFieldError::InvalidDateFormat {
-                    value: value.to_string(),
-                }
-            })?;
-            CustomFieldInput::Date(date)
-        }
-        "single_list" => {
-            let id = parse_single_id(value)?;
-            CustomFieldInput::SingleList {
-                id: CustomFieldItemId::new(id),
-                other_value,
-            }
-        }
-        "multiple_list" => {
-            let ids = parse_list_ids(value)?;
-            CustomFieldInput::MultipleList {
-                ids: ids.into_iter().map(CustomFieldItemId::new).collect(),
-                other_value,
-            }
-        }
-        "checkbox" => {
-            let ids = parse_list_ids(value)?;
-            CustomFieldInput::CheckBox(ids.into_iter().map(CustomFieldItemId::new).collect())
-        }
-        "radio" => {
-            let id = parse_single_id(value)?;
-            CustomFieldInput::Radio {
-                id: CustomFieldItemId::new(id),
-                other_value,
-            }
-        }
+                    value: value.to_owned(),
+                })?,
+        },
+        "date" => CustomFieldSpec::Date {
+            value: value.to_owned(),
+        },
+        "single_list" => CustomFieldSpec::SingleList {
+            id: parse_single_id(value)?,
+            other_value: other.map(str::to_owned),
+        },
+        "multiple_list" => CustomFieldSpec::MultipleList {
+            ids: parse_list_ids(value)?,
+            other_value: other.map(str::to_owned),
+        },
+        "checkbox" => CustomFieldSpec::CheckBox {
+            ids: parse_list_ids(value)?,
+        },
+        "radio" => CustomFieldSpec::Radio {
+            id: parse_single_id(value)?,
+            other_value: other.map(str::to_owned),
+        },
         _ => {
             return Err(CustomFieldError::UnknownFieldType {
-                field_type: field_type.to_string(),
+                field_type: field_type.to_owned(),
             });
         }
     };
-
-    Ok((CustomFieldId::new(id), input))
+    Ok((id, spec.into_input()?))
 }
 
 /// Parse custom fields from JSON file
@@ -245,6 +240,9 @@ pub fn parse_custom_field_arg(
 ///   "6": {"type": "checkbox", "ids": [10, 20, 30]},
 ///   "7": {"type": "radio", "id": 400, "other_value": "Other"}
 /// }
+///
+/// # Errors
+/// Returns an error if the file cannot be read or contains invalid JSON, IDs, or values.
 pub fn parse_custom_fields_json(
     path: &str,
 ) -> Result<HashMap<CustomFieldId, CustomFieldInput>, CustomFieldError> {
@@ -264,32 +262,20 @@ pub fn parse_custom_fields_json(
             error: e.to_string(),
         })?;
 
-    let mut result = HashMap::new();
-    for (id_str, spec) in specs {
-        let id = id_str
-            .parse::<u32>()
-            .map_err(|_| CustomFieldError::InvalidId {
-                input: id_str.clone(),
-            })?;
-        let input = spec.to_input()?;
-        result.insert(CustomFieldId::new(id), input);
-    }
-
-    Ok(result)
+    specs
+        .into_iter()
+        .map(|(id, spec)| Ok((parse_field_id(&id)?, spec.into_input()?)))
+        .collect()
 }
 
-/// Parse multiple custom field arguments
+/// Parses multiple arguments. The last value for a repeated ID wins.
+///
+/// # Errors
+/// Returns the first error from [parse_custom_field_arg].
 pub fn parse_custom_field_args(
     args: &[String],
 ) -> Result<HashMap<CustomFieldId, CustomFieldInput>, CustomFieldError> {
-    let mut result = HashMap::new();
-
-    for arg in args {
-        let (id, input) = parse_custom_field_arg(arg)?;
-        result.insert(id, input);
-    }
-
-    Ok(result)
+    args.iter().map(|arg| parse_custom_field_arg(arg)).collect()
 }
 
 #[cfg(test)]

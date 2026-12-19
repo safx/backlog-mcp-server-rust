@@ -21,7 +21,7 @@ pub mod git;
 pub mod rate_limit;
 #[cfg(feature = "space")]
 pub mod space;
-#[cfg(feature = "star")]
+#[cfg(all(feature = "star", feature = "star_writable"))]
 pub mod star;
 #[cfg(feature = "team")]
 pub mod team;

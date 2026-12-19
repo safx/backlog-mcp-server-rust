@@ -88,16 +88,6 @@ pub async fn execute(client: &BacklogApiClient, args: WikiArgs) -> CliResult<()>
         WikiCommands::UnlinkSharedFile { wiki_id, file_id } => {
             subcommands::shared_files::unlink_shared_file(client, wiki_id, file_id).await?
         }
-
-        // Fallback for disabled write features
-        #[cfg(not(feature = "wiki_writable"))]
-        _ => {
-            anyhow::bail!(
-                "This command requires write access to wikis and is not available. \
-                Please build with the 'wiki_writable' feature flag:\n\
-                cargo build --package blg --features wiki_writable"
-            );
-        }
     }
     Ok(())
 }

@@ -1,17 +1,3 @@
-#[cfg(any(
-    feature = "project",
-    feature = "issue",
-    feature = "document",
-    feature = "team",
-    feature = "star",
-    feature = "rate-limit",
-    feature = "watching",
-    feature = "webhook",
-    feature = "user",
-    feature = "wiki",
-    feature = "git",
-    feature = "space"
-))]
 mod commands;
 #[cfg(feature = "project")]
 use commands::activity::ActivityArgs;
@@ -21,19 +7,19 @@ use commands::document::DocumentArgs;
 use commands::project::ProjectArgs;
 #[cfg(feature = "rate-limit")]
 use commands::rate_limit::{RateLimitCommand, handle_rate_limit_command};
-#[cfg(feature = "star")]
+#[cfg(all(feature = "star", feature = "star_writable"))]
 use commands::star::{StarArgs, handle_star_command};
 #[cfg(feature = "team")]
 use commands::team::{TeamArgs, handle_team_command};
 #[cfg(feature = "user")]
 use commands::user::UserArgs;
 #[cfg(feature = "watching")]
-use commands::watching::handle_watching_command;
+use commands::watching::{WatchingCommand, handle_watching_command};
 #[cfg(feature = "wiki")]
 use commands::wiki::WikiArgs;
 
 use backlog_api_client::client::BacklogApiClient;
-use clap::{Args, Parser};
+use clap::Parser;
 use std::env;
 
 #[derive(Parser)]
@@ -76,38 +62,31 @@ enum Commands {
     #[cfg(feature = "team")]
     Team(TeamArgs),
     /// Manage stars
-    #[cfg(feature = "star")]
+    #[cfg(all(feature = "star", feature = "star_writable"))]
     Star(StarArgs),
     /// View rate limit information
     #[cfg(feature = "rate-limit")]
     RateLimit(RateLimitArgs),
     /// Manage watchings
     #[cfg(feature = "watching")]
-    Watching(WatchingArgs),
+    Watching(WatchingCommand),
     /// Manage webhooks
     #[cfg(feature = "webhook")]
     Webhook(commands::webhook::WebhookArgs),
 }
 
 #[cfg(feature = "rate-limit")]
-#[derive(Args)]
+#[derive(clap::Args)]
 struct RateLimitArgs {
     #[clap(subcommand)]
     command: RateLimitCommand,
 }
 
-#[cfg(feature = "watching")]
-#[derive(Args)]
-struct WatchingArgs {
-    #[clap(subcommand)]
-    command: commands::watching::WatchingSubcommand,
-}
-
 #[tokio::main]
-async fn main() -> anyhow::Result<()> {
+async fn main() -> commands::common::CliResult {
     use anyhow::Context;
 
-    let cli = Cli::parse();
+    let Cli { command } = Cli::parse();
 
     let base_url =
         env::var("BACKLOG_BASE_URL").context("BACKLOG_BASE_URL environment variable not set")?;
@@ -116,67 +95,34 @@ async fn main() -> anyhow::Result<()> {
 
     let client = BacklogApiClient::new(&base_url)?.with_api_key(api_key);
 
-    match cli.command {
+    match command {
         #[cfg(feature = "git")]
-        Commands::Repo(repo_args) => {
-            commands::git::execute_repo(&client, repo_args).await?;
-        }
+        Commands::Repo(args) => commands::git::execute_repo(&client, args).await,
         #[cfg(feature = "git")]
-        Commands::Pr(pr_args) => {
-            commands::git::execute_pr(&client, pr_args).await?;
-        }
+        Commands::Pr(args) => commands::git::execute_pr(&client, args).await,
         #[cfg(feature = "issue")]
-        Commands::Issue(issue_args) => {
-            commands::issue::execute(&client, issue_args).await?;
-        }
+        Commands::Issue(args) => commands::issue::execute(&client, args).await,
         #[cfg(feature = "document")]
-        Commands::Document(document_args) => {
-            commands::document::execute(&client, document_args).await?;
-        }
+        Commands::Document(args) => commands::document::execute(&client, args).await,
         #[cfg(feature = "space")]
-        Commands::Space(space_args) => {
-            commands::space::execute(&client, space_args).await?;
-        }
+        Commands::Space(args) => commands::space::execute(&client, args).await,
         #[cfg(feature = "project")]
-        Commands::Project(project_args) => {
-            commands::project::execute(&client, project_args).await?;
-        }
+        Commands::Project(args) => commands::project::execute(&client, args).await,
         #[cfg(feature = "user")]
-        Commands::User(user_args) => {
-            commands::user::execute(&client, user_args).await?;
-        }
+        Commands::User(args) => commands::user::execute(&client, args).await,
         #[cfg(feature = "wiki")]
-        Commands::Wiki(wiki_args) => {
-            commands::wiki::execute(&client, wiki_args).await?;
-        }
+        Commands::Wiki(args) => commands::wiki::execute(&client, args).await,
         #[cfg(feature = "project")]
-        Commands::Activity(activity_args) => {
-            commands::activity::execute(&client, activity_args).await?;
-        }
+        Commands::Activity(args) => commands::activity::execute(&client, args).await,
         #[cfg(feature = "team")]
-        Commands::Team(team_args) => {
-            handle_team_command(client.team(), team_args).await?;
-        }
-        #[cfg(feature = "star")]
-        Commands::Star(star_args) => {
-            handle_star_command(&client.star(), &star_args.command).await?;
-        }
+        Commands::Team(args) => handle_team_command(client.team(), args).await,
+        #[cfg(all(feature = "star", feature = "star_writable"))]
+        Commands::Star(args) => handle_star_command(&client.star(), &args.command).await,
         #[cfg(feature = "rate-limit")]
-        Commands::RateLimit(rate_limit_args) => {
-            handle_rate_limit_command(rate_limit_args.command).await?;
-        }
+        Commands::RateLimit(args) => handle_rate_limit_command(&client, args.command).await,
         #[cfg(feature = "watching")]
-        Commands::Watching(watching_args) => {
-            handle_watching_command(commands::watching::WatchingCommand {
-                command: watching_args.command,
-            })
-            .await?;
-        }
+        Commands::Watching(args) => handle_watching_command(&client, args).await,
         #[cfg(feature = "webhook")]
-        Commands::Webhook(webhook_args) => {
-            commands::webhook::execute(&client, webhook_args).await?;
-        }
+        Commands::Webhook(args) => commands::webhook::execute(&client, args).await,
     }
-
-    Ok(())
 }

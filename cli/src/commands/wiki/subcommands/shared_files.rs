@@ -1,8 +1,11 @@
 use crate::commands::common::CliResult;
 use backlog_api_client::client::BacklogApiClient;
-use backlog_core::identifier::{Identifier, SharedFileId, WikiId};
-use backlog_wiki::{
-    GetWikiSharedFileListParams, LinkSharedFilesToWikiParams, UnlinkSharedFileFromWikiParams,
+use backlog_core::identifier::{Identifier, WikiId};
+use backlog_wiki::GetWikiSharedFileListParams;
+#[cfg(feature = "wiki_writable")]
+use {
+    backlog_core::identifier::SharedFileId,
+    backlog_wiki::{LinkSharedFilesToWikiParams, UnlinkSharedFileFromWikiParams},
 };
 
 /// List shared files linked to a wiki page

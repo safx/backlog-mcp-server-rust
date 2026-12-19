@@ -4,7 +4,9 @@ use backlog_api_client::{
     GetPullRequestCountParams, ProjectIdOrKey, PullRequestNumber, RepositoryIdOrName, UserId,
     client::BacklogApiClient,
 };
-use backlog_core::identifier::{AttachmentId, Identifier, IssueId, StatusId};
+#[cfg(feature = "git_writable")]
+use backlog_core::identifier::{AttachmentId, Identifier};
+use backlog_core::identifier::{IssueId, StatusId};
 
 #[cfg(feature = "git_writable")]
 use backlog_api_client::{AddPullRequestParams, UpdatePullRequestParams};

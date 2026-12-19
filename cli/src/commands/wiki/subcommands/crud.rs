@@ -5,7 +5,6 @@ use backlog_wiki::{AddWikiParams, DeleteWikiParams, UpdateWikiParams};
 use std::str::FromStr;
 
 /// Create a new wiki page
-#[cfg(feature = "wiki_writable")]
 pub(crate) async fn create(
     client: &BacklogApiClient,
     project_id: String,
@@ -38,7 +37,6 @@ pub(crate) async fn create(
 }
 
 /// Update an existing wiki page
-#[cfg(feature = "wiki_writable")]
 pub(crate) async fn update(
     client: &BacklogApiClient,
     wiki_id: u32,
@@ -87,7 +85,6 @@ pub(crate) async fn update(
 }
 
 /// Delete a wiki page
-#[cfg(feature = "wiki_writable")]
 pub(crate) async fn delete(
     client: &BacklogApiClient,
     wiki_id: u32,

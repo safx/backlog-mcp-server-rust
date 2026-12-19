@@ -1,10 +1,10 @@
+use crate::commands::common::{OutputFormat, escape_csv, print_json};
 use anyhow::{Context, Result};
 use backlog_api_client::{Webhook, client::BacklogApiClient};
-use backlog_core::{
-    ProjectIdOrKey,
-    id::{ActivityTypeId, WebhookId},
-};
-use clap::{Parser, Subcommand, ValueEnum};
+#[cfg(feature = "webhook_writable")]
+use backlog_core::id::ActivityTypeId;
+use backlog_core::{ProjectIdOrKey, id::WebhookId};
+use clap::{Parser, Subcommand};
 use prettytable::{Cell, Row, Table, row};
 
 #[derive(Parser)]
@@ -112,13 +112,6 @@ pub enum WebhookCommands {
     },
 }
 
-#[derive(Debug, Clone, Copy, ValueEnum)]
-pub enum OutputFormat {
-    Table,
-    Json,
-    Csv,
-}
-
 pub async fn execute(client: &BacklogApiClient, args: WebhookArgs) -> Result<()> {
     match args.command {
         WebhookCommands::List { project, format } => list_webhooks(client, &project, format).await,
@@ -177,19 +170,23 @@ pub async fn execute(client: &BacklogApiClient, args: WebhookArgs) -> Result<()>
     }
 }
 
+fn parse_project(project: &str) -> Result<ProjectIdOrKey> {
+    project
+        .parse()
+        .with_context(|| format!("Invalid project: '{project}'"))
+}
+
 async fn list_webhooks(
     client: &BacklogApiClient,
     project: &str,
     format: OutputFormat,
 ) -> Result<()> {
-    let project_id_or_key: ProjectIdOrKey = project
-        .parse()
-        .with_context(|| format!("Invalid project: '{project}'"))?;
+    let project_id_or_key = parse_project(project)?;
     let webhooks = client.webhook().get_webhook_list(project_id_or_key).await?;
 
     match format {
         OutputFormat::Table => display_webhooks_table(&webhooks),
-        OutputFormat::Json => display_webhooks_json(&webhooks)?,
+        OutputFormat::Json => print_json(&webhooks)?,
         OutputFormat::Csv => display_webhooks_csv(&webhooks),
     }
 
@@ -239,12 +236,6 @@ fn display_webhooks_table(webhooks: &[Webhook]) {
     println!("\nTotal: {} webhook(s)", webhooks.len());
 }
 
-fn display_webhooks_json(webhooks: &[Webhook]) -> Result<()> {
-    let json = serde_json::to_string_pretty(webhooks)?;
-    println!("{json}");
-    Ok(())
-}
-
 fn display_webhooks_csv(webhooks: &[Webhook]) {
     println!(
         "id,name,description,hook_url,all_event,activity_type_ids,created_user,created,updated_user,updated"
@@ -264,19 +255,11 @@ fn display_webhooks_csv(webhooks: &[Webhook]) {
                 .map(|id| id.to_string())
                 .collect::<Vec<_>>()
                 .join(";"),
-            webhook.created_user.name,
+            escape_csv(&webhook.created_user.name),
             webhook.created.format("%Y-%m-%d %H:%M:%S"),
-            webhook.updated_user.name,
+            escape_csv(&webhook.updated_user.name),
             webhook.updated.format("%Y-%m-%d %H:%M:%S"),
         );
-    }
-}
-
-fn escape_csv(s: &str) -> String {
-    if s.contains(',') || s.contains('"') || s.contains('\n') {
-        format!("\"{}\"", s.replace('"', "\"\""))
-    } else {
-        s.to_string()
     }
 }
 
@@ -286,9 +269,7 @@ async fn get_webhook(
     webhook_id: u32,
     format: OutputFormat,
 ) -> Result<()> {
-    let project_id_or_key: ProjectIdOrKey = project
-        .parse()
-        .with_context(|| format!("Invalid project: '{project}'"))?;
+    let project_id_or_key = parse_project(project)?;
     let webhook = client
         .webhook()
         .get_webhook(project_id_or_key, WebhookId::new(webhook_id))
@@ -296,8 +277,8 @@ async fn get_webhook(
 
     match format {
         OutputFormat::Table => display_webhook_table(&webhook),
-        OutputFormat::Json => display_webhook_json(&webhook)?,
-        OutputFormat::Csv => display_webhook_csv(&webhook),
+        OutputFormat::Json => print_json(&webhook)?,
+        OutputFormat::Csv => display_webhooks_csv(std::slice::from_ref(&webhook)),
     }
 
     Ok(())
@@ -339,37 +320,6 @@ fn display_webhook_table(webhook: &Webhook) {
     table.printstd();
 }
 
-fn display_webhook_json(webhook: &Webhook) -> Result<()> {
-    let json = serde_json::to_string_pretty(webhook)?;
-    println!("{json}");
-    Ok(())
-}
-
-fn display_webhook_csv(webhook: &Webhook) {
-    println!(
-        "id,name,description,hook_url,all_event,activity_type_ids,created_user,created,updated_user,updated"
-    );
-
-    println!(
-        "{},{},{},{},{},{},{},{},{},{}",
-        webhook.id,
-        escape_csv(&webhook.name),
-        escape_csv(&webhook.description),
-        escape_csv(&webhook.hook_url),
-        webhook.all_event,
-        webhook
-            .activity_type_ids
-            .iter()
-            .map(|id| id.to_string())
-            .collect::<Vec<_>>()
-            .join(";"),
-        webhook.created_user.name,
-        webhook.created.format("%Y-%m-%d %H:%M:%S"),
-        webhook.updated_user.name,
-        webhook.updated.format("%Y-%m-%d %H:%M:%S"),
-    );
-}
-
 #[cfg(feature = "webhook_writable")]
 #[allow(clippy::too_many_arguments)]
 async fn add_webhook(
@@ -381,9 +331,7 @@ async fn add_webhook(
     all_event: Option<bool>,
     activity_type_ids: Option<Vec<u32>>,
 ) -> Result<()> {
-    let project_id_or_key: ProjectIdOrKey = project
-        .parse()
-        .with_context(|| format!("Invalid project: '{project}'"))?;
+    let project_id_or_key = parse_project(project)?;
 
     let mut builder = client.webhook().add_webhook(project_id_or_key);
 
@@ -432,9 +380,7 @@ async fn update_webhook(
         anyhow::bail!("At least one parameter must be provided to update");
     }
 
-    let project_id_or_key: ProjectIdOrKey = project
-        .parse()
-        .with_context(|| format!("Invalid project: '{project}'"))?;
+    let project_id_or_key = parse_project(project)?;
 
     let mut builder = client
         .webhook()
@@ -468,9 +414,7 @@ async fn update_webhook(
 
 #[cfg(feature = "webhook_writable")]
 async fn delete_webhook(client: &BacklogApiClient, project: &str, webhook_id: u32) -> Result<()> {
-    let project_id_or_key: ProjectIdOrKey = project
-        .parse()
-        .with_context(|| format!("Invalid project: '{project}'"))?;
+    let project_id_or_key = parse_project(project)?;
 
     let deleted_webhook = client
         .webhook()
@@ -485,30 +429,4 @@ async fn delete_webhook(client: &BacklogApiClient, project: &str, webhook_id: u3
     display_webhook_table(&deleted_webhook);
 
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_escape_csv_no_special_chars() {
-        let input = "simple text";
-        let result = escape_csv(input);
-        assert_eq!(result, "simple text");
-    }
-
-    #[test]
-    fn test_escape_csv_with_comma() {
-        let input = "hello, world";
-        let result = escape_csv(input);
-        assert_eq!(result, "\"hello, world\"");
-    }
-
-    #[test]
-    fn test_escape_csv_with_quotes() {
-        let input = "say \"hello\"";
-        let result = escape_csv(input);
-        assert_eq!(result, "\"say \"\"hello\"\"\"");
-    }
 }

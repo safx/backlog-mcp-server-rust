@@ -1,17 +1,12 @@
 //! Related issue operations
 
+use super::parse_issue;
 use crate::commands::common::CliResult;
-use anyhow::Context;
+#[cfg(feature = "issue_writable")]
 use backlog_api_client::IssueIdOrKey;
 use backlog_api_client::client::BacklogApiClient;
 use backlog_core::identifier::Identifier;
 use backlog_issue::{GetRelatedIssuesParams, RelatedIssue};
-
-fn parse_issue(issue_id_or_key: &str) -> CliResult<IssueIdOrKey> {
-    issue_id_or_key
-        .parse()
-        .with_context(|| format!("Failed to parse issue_id_or_key '{issue_id_or_key}'"))
-}
 
 /// Resolve issue key to ID
 #[cfg(feature = "issue_writable")]

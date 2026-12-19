@@ -1,3 +1,5 @@
+use backlog_api_client::client::BacklogApiClient;
+#[cfg(any(test, feature = "watching_writable"))]
 use backlog_core::IssueIdOrKey;
 use backlog_core::identifier::WatchingId;
 use clap::{Args, Subcommand};
@@ -72,13 +74,10 @@ pub struct MarkAsReadArgs {
     pub watching_id: u32,
 }
 
-pub async fn handle_watching_command(command: WatchingCommand) -> anyhow::Result<()> {
-    use backlog_api_client::client::BacklogApiClient;
-    use std::env;
-
-    let base_url = env::var("BACKLOG_BASE_URL")?;
-    let api_key = env::var("BACKLOG_API_KEY")?;
-    let client = BacklogApiClient::new(&base_url)?.with_api_key(api_key);
+pub async fn handle_watching_command(
+    client: &BacklogApiClient,
+    command: WatchingCommand,
+) -> anyhow::Result<()> {
     let api = client.watching();
 
     match command.command {
@@ -171,6 +170,7 @@ pub async fn handle_watching_command(command: WatchingCommand) -> anyhow::Result
     Ok(())
 }
 
+#[cfg(any(test, feature = "watching_writable"))]
 fn parse_issue_id_or_key(input: &str) -> anyhow::Result<IssueIdOrKey> {
     use backlog_core::IssueKey;
     use backlog_core::identifier::IssueId;
