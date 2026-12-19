@@ -20,7 +20,6 @@ mod mark_as_read_tests {
     #[test]
     fn test_no_query_params() {
         let params = MarkAsReadParams::new(WatchingId::from(789));
-        // Mark as read has no query parameters
-        assert_eq!(params.watching_id, WatchingId::from(789));
+        assert!(serde_json::to_value(params.to_query()).unwrap().is_null());
     }
 }

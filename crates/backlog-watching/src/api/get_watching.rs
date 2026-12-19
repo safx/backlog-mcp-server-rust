@@ -1,8 +1,7 @@
+use crate::models::Watching;
 use backlog_api_core::{HttpMethod, IntoRequest};
 use backlog_core::identifier::WatchingId;
 use serde::Serialize;
-
-use crate::models::Watching;
 
 /// Parameters for the Get Watching API.
 ///
@@ -22,22 +21,17 @@ impl GetWatchingParams {
     }
 }
 
-/// Empty query parameters for serialization
-#[derive(Debug, Clone, Serialize, Default)]
-#[allow(dead_code)]
-struct QueryParams {}
-
 impl IntoRequest for GetWatchingParams {
     fn method(&self) -> HttpMethod {
         HttpMethod::Get
     }
 
     fn path(&self) -> String {
-        format!("/api/v2/watchings/{}", self.watching_id)
+        super::watching_path(self.watching_id, "")
     }
 
     fn to_query(&self) -> impl Serialize {
-        QueryParams::default()
+        super::QueryParams {}
     }
 }
 

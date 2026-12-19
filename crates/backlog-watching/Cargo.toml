@@ -15,11 +15,10 @@ backlog-core = { path = "../backlog-core" }
 backlog-issue = { path = "../backlog-issue", default-features = false }
 backlog-client = { path = "../backlog-client", optional = true }
 serde = { workspace = true }
-serde_json = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
 
 [dev-dependencies]
-backlog-client = { path = "../backlog-client", features = ["test-utils"] }
+serde_json = { workspace = true }
 wiremock = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 

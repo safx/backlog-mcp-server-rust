@@ -1,163 +1,50 @@
-#![cfg(feature = "client")]
+#![cfg(all(feature = "client", feature = "writable"))]
 
 mod common;
 
-#[cfg(test)]
-mod mark_as_read_test {
-    use serde_json::json;
-    use wiremock::{matchers, Mock, MockServer, ResponseTemplate};
+use backlog_api_core::Error;
+use backlog_core::identifier::WatchingId;
+use common::{
+    assert_http_error, mock_error, setup_watching_api, watching_response, ERROR_STATUSES,
+};
+use wiremock::{
+    matchers::{body_string, method, path},
+    Mock, ResponseTemplate,
+};
 
-    use crate::common::setup_watching_api;
-    use backlog_core::identifier::WatchingId;
+#[tokio::test]
+async fn marking_the_same_watching_as_read_twice_accepts_both_204_responses() {
+    let (server, api) = setup_watching_api().await;
+    Mock::given(method("POST"))
+        .and(path("/api/v2/watchings/123/markAsRead"))
+        .and(body_string(""))
+        .respond_with(ResponseTemplate::new(204))
+        .expect(2)
+        .mount(&server)
+        .await;
 
-    #[tokio::test]
-    #[cfg(feature = "writable")]
-    async fn test_mark_as_read_success() {
-        let mock_server = MockServer::start().await;
+    api.mark_as_read(WatchingId::new(123)).await.unwrap();
+    api.mark_as_read(123).await.unwrap();
+}
 
-        Mock::given(matchers::method("POST"))
-            .and(matchers::path("/api/v2/watchings/123/markAsRead"))
-            .respond_with(ResponseTemplate::new(204))
-            .mount(&mock_server)
-            .await;
+#[tokio::test]
+async fn mark_as_read_rejects_a_200_response() {
+    let (server, api) = setup_watching_api().await;
+    Mock::given(method("POST"))
+        .and(path("/api/v2/watchings/123/markAsRead"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(watching_response(123, None)))
+        .expect(1)
+        .mount(&server)
+        .await;
 
-        let api = setup_watching_api(&mock_server).await;
-        let result = api.mark_as_read(WatchingId::from(123)).await;
+    let error = api.mark_as_read(123).await.unwrap_err();
+    assert!(matches!(error, Error::UnexpectedStatus { status: 200, .. }));
+}
 
-        assert!(result.is_ok());
-    }
-
-    #[tokio::test]
-    #[cfg(feature = "writable")]
-    async fn test_mark_as_read_not_found() {
-        let mock_server = MockServer::start().await;
-
-        let error_json = json!({
-            "errors": [
-                {
-                    "message": "No watching found.",
-                    "code": 13,
-                    "moreInfo": ""
-                }
-            ]
-        });
-
-        Mock::given(matchers::method("POST"))
-            .and(matchers::path("/api/v2/watchings/999/markAsRead"))
-            .respond_with(ResponseTemplate::new(404).set_body_json(&error_json))
-            .mount(&mock_server)
-            .await;
-
-        let api = setup_watching_api(&mock_server).await;
-        let result = api.mark_as_read(WatchingId::from(999)).await;
-
-        assert!(result.is_err());
-    }
-
-    #[tokio::test]
-    #[cfg(feature = "writable")]
-    async fn test_mark_as_read_unauthorized() {
-        let mock_server = MockServer::start().await;
-
-        let error_json = json!({
-            "errors": [
-                {
-                    "message": "Authentication failure.",
-                    "code": 11,
-                    "moreInfo": ""
-                }
-            ]
-        });
-
-        Mock::given(matchers::method("POST"))
-            .and(matchers::path("/api/v2/watchings/456/markAsRead"))
-            .respond_with(ResponseTemplate::new(401).set_body_json(&error_json))
-            .mount(&mock_server)
-            .await;
-
-        let api = setup_watching_api(&mock_server).await;
-        let result = api.mark_as_read(WatchingId::from(456)).await;
-
-        assert!(result.is_err());
-    }
-
-    #[tokio::test]
-    #[cfg(feature = "writable")]
-    async fn test_mark_as_read_already_read() {
-        let mock_server = MockServer::start().await;
-
-        Mock::given(matchers::method("POST"))
-            .and(matchers::path("/api/v2/watchings/789/markAsRead"))
-            .respond_with(ResponseTemplate::new(204))
-            .mount(&mock_server)
-            .await;
-
-        let api = setup_watching_api(&mock_server).await;
-        let result = api.mark_as_read(WatchingId::from(789)).await;
-
-        // Even if already read, API returns 204
-        assert!(result.is_ok());
-    }
-
-    #[tokio::test]
-    #[cfg(feature = "writable")]
-    async fn test_mark_watching_as_read_forbidden() {
-        let mock_server = MockServer::start().await;
-
-        let error_json = json!({
-            "errors": [
-                {
-                    "message": "You do not have permission to mark this watching as read.",
-                    "code": 11,
-                    "moreInfo": ""
-                }
-            ]
-        });
-
-        Mock::given(matchers::method("POST"))
-            .and(matchers::path("/api/v2/watchings/123/markAsRead"))
-            .respond_with(ResponseTemplate::new(403).set_body_json(&error_json))
-            .mount(&mock_server)
-            .await;
-
-        let api = setup_watching_api(&mock_server).await;
-        let result = api.mark_as_read(WatchingId::from(123)).await;
-
-        let err = result.expect_err("should return 403 error");
-        assert!(matches!(
-            err,
-            backlog_api_core::Error::HttpStatus { status: 403, .. }
-        ));
-    }
-
-    #[tokio::test]
-    #[cfg(feature = "writable")]
-    async fn test_mark_watching_as_read_server_error() {
-        let mock_server = MockServer::start().await;
-
-        let error_json = json!({
-            "errors": [
-                {
-                    "message": "Internal server error",
-                    "code": 1,
-                    "moreInfo": ""
-                }
-            ]
-        });
-
-        Mock::given(matchers::method("POST"))
-            .and(matchers::path("/api/v2/watchings/123/markAsRead"))
-            .respond_with(ResponseTemplate::new(500).set_body_json(&error_json))
-            .mount(&mock_server)
-            .await;
-
-        let api = setup_watching_api(&mock_server).await;
-        let result = api.mark_as_read(WatchingId::from(123)).await;
-
-        let err = result.expect_err("should return 500 error");
-        assert!(matches!(
-            err,
-            backlog_api_core::Error::HttpStatus { status: 500, .. }
-        ));
+#[tokio::test]
+async fn mark_as_read_propagates_http_errors() {
+    for status in ERROR_STATUSES {
+        let (_server, api) = mock_error("POST", "/api/v2/watchings/999/markAsRead", status).await;
+        assert_http_error(api.mark_as_read(999).await.unwrap_err(), status);
     }
 }
