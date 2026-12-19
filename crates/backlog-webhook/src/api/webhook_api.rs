@@ -1,13 +1,9 @@
 #[cfg(feature = "writable")]
-use crate::api::add_webhook::{AddWebhookParams, AddWebhookParamsBuilder, AddWebhookResponse};
-#[cfg(feature = "writable")]
-use crate::api::delete_webhook::{DeleteWebhookParams, DeleteWebhookResponse};
-use crate::api::get_webhook::{GetWebhookParams, GetWebhookResponse};
-use crate::api::get_webhook_list::{GetWebhookListParams, GetWebhookListResponse};
-#[cfg(feature = "writable")]
-use crate::api::update_webhook::{
-    UpdateWebhookParams, UpdateWebhookParamsBuilder, UpdateWebhookResponse,
+use super::{
+    AddWebhookParams, AddWebhookParamsBuilder, AddWebhookResponse, DeleteWebhookParams,
+    DeleteWebhookResponse, UpdateWebhookParams, UpdateWebhookParamsBuilder, UpdateWebhookResponse,
 };
+use super::{GetWebhookListParams, GetWebhookListResponse, GetWebhookParams, GetWebhookResponse};
 use backlog_api_core::Result;
 use backlog_client::Client;
 use backlog_core::{ProjectIdOrKey, id::WebhookId};
@@ -20,8 +16,12 @@ impl WebhookApi {
         Self(client)
     }
 
-    /// Get list of webhooks in a project.
+    /// List the webhooks in a project.
     /// Corresponds to `GET /api/v2/projects/:projectIdOrKey/webhooks`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the request fails or the response cannot be decoded.
     pub async fn get_webhook_list(
         &self,
         project_id_or_key: impl Into<ProjectIdOrKey>,
@@ -34,6 +34,10 @@ impl WebhookApi {
 
     /// Get webhook information.
     /// Corresponds to `GET /api/v2/projects/:projectIdOrKey/webhooks/:webhookId`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the request fails or the response cannot be decoded.
     pub async fn get_webhook(
         &self,
         project_id_or_key: impl Into<ProjectIdOrKey>,
@@ -45,23 +49,29 @@ impl WebhookApi {
         };
         self.0.execute(params).await
     }
+}
 
-    /// Update webhook information.
+#[cfg(feature = "writable")]
+impl WebhookApi {
+    /// Start an update for an existing webhook.
     /// Corresponds to `PATCH /api/v2/projects/:projectIdOrKey/webhooks/:webhookId`.
-    #[cfg(feature = "writable")]
     pub fn update_webhook(
         &self,
         project_id_or_key: impl Into<ProjectIdOrKey>,
         webhook_id: impl Into<WebhookId>,
     ) -> UpdateWebhookParamsBuilder {
         let mut builder = UpdateWebhookParamsBuilder::default();
-        builder.project_id_or_key(project_id_or_key.into());
-        builder.webhook_id(webhook_id.into());
+        builder
+            .project_id_or_key(project_id_or_key.into())
+            .webhook_id(webhook_id.into());
         builder
     }
 
-    /// Execute update webhook request with params.
-    #[cfg(feature = "writable")]
+    /// Send the changes prepared with [`Self::update_webhook`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the request fails or the response cannot be decoded.
     pub async fn execute_update_webhook(
         &self,
         params: UpdateWebhookParams,
@@ -69,20 +79,22 @@ impl WebhookApi {
         self.0.execute(params).await
     }
 
-    /// Add a new webhook to a project.
+    /// Start building a webhook for a project.
     /// Corresponds to `POST /api/v2/projects/:projectIdOrKey/webhooks`.
-    #[cfg(feature = "writable")]
     pub fn add_webhook(
         &self,
         project_id_or_key: impl Into<ProjectIdOrKey>,
     ) -> AddWebhookParamsBuilder {
         let mut builder = AddWebhookParamsBuilder::default();
-        builder.project_id_or_key(project_id_or_key.into());
+        builder.project_id_or_key(project_id_or_key);
         builder
     }
 
-    /// Execute add webhook request with params.
-    #[cfg(feature = "writable")]
+    /// Create the webhook prepared with [`Self::add_webhook`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the request fails or the response cannot be decoded.
     pub async fn execute_add_webhook(
         &self,
         params: AddWebhookParams,
@@ -92,7 +104,10 @@ impl WebhookApi {
 
     /// Delete a webhook from a project.
     /// Corresponds to `DELETE /api/v2/projects/:projectIdOrKey/webhooks/:webhookId`.
-    #[cfg(feature = "writable")]
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the request fails or the response cannot be decoded.
     pub async fn delete_webhook(
         &self,
         project_id_or_key: impl Into<ProjectIdOrKey>,

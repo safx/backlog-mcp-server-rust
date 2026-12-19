@@ -13,13 +13,11 @@ pub struct GetWebhookParams {
 
 impl IntoRequest for GetWebhookParams {
     fn path(&self) -> String {
-        format!(
-            "/api/v2/projects/{}/webhooks/{}",
-            self.project_id_or_key, self.webhook_id
-        )
+        super::webhook_path(&self.project_id_or_key, self.webhook_id)
     }
 
     fn to_query(&self) -> impl Serialize {
+        // The single-webhook query serializes as an empty sequence.
         Vec::<(String, String)>::new()
     }
 }

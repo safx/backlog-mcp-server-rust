@@ -12,10 +12,11 @@ pub struct GetWebhookListParams {
 
 impl IntoRequest for GetWebhookListParams {
     fn path(&self) -> String {
-        format!("/api/v2/projects/{}/webhooks", self.project_id_or_key)
+        super::webhooks_path(&self.project_id_or_key, "")
     }
 
     fn to_query(&self) -> impl Serialize {
-        std::collections::HashMap::<String, String>::new()
+        // Preserve the empty map shape without initializing a hash seed.
+        std::collections::BTreeMap::<String, String>::new()
     }
 }

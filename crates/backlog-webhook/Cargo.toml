@@ -9,24 +9,20 @@ default = ["client"]
 # `WebhookApi`, which sends requests with `backlog-client`. Without it, the crate provides the
 # parameter and response types for `IntoRequest::to_http_request` and `parse_response`.
 client = ["dep:backlog-client"]
-writable = ["backlog-client?/writable"]
+writable = ["backlog-client?/writable", "dep:derive_builder"]
 schemars = ["dep:schemars", "backlog-core/schemars"]
 
 [dependencies]
 backlog-client = { path = "../backlog-client", optional = true }
 backlog-core = { path = "../backlog-core" }
 backlog-api-core = { path = "../backlog-api-core", default-features = false }
-backlog-api-macros = { path = "../backlog-api-macros" }
 
 serde = { workspace = true }
-serde_json = { workspace = true }
 chrono = { workspace = true }
-derive_builder = { workspace = true }
-
+derive_builder = { workspace = true, optional = true }
 schemars = { workspace = true, optional = true }
 
 [dev-dependencies]
-backlog-client = { path = "../backlog-client", features = ["test-utils"] }
 wiremock = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 serde_json = { workspace = true }
