@@ -1,24 +1,26 @@
-use crate::{GetRateLimitParams, GetRateLimitResponse};
+use super::GetRateLimitParams;
+use crate::models::GetRateLimitResponse;
 use backlog_api_core::Result;
 use backlog_client::Client;
 
-/// API client for Backlog Rate Limit operations.
-///
-/// Provides methods to retrieve rate limit information for the current API key.
-/// Rate limits are organized by operation type (read, update, search, icon).
+/// Retrieves the request quotas for the configured credentials.
 #[derive(Debug, Clone)]
 pub struct RateLimitApi {
     client: Client,
 }
 
 impl RateLimitApi {
+    /// Uses the supplied client's base URL and credentials.
     pub fn new(client: Client) -> Self {
         Self { client }
     }
 
-    /// Gets the rate limit information for the API key.
+    /// Fetches the current quotas from `GET /api/v2/rateLimit`.
     ///
-    /// Corresponds to `GET /api/v2/rateLimit`.
+    /// # Errors
+    ///
+    /// Returns an error if the request fails, the server rejects it, or the
+    /// response cannot be decoded as [`GetRateLimitResponse`].
     ///
     /// # Example
     ///

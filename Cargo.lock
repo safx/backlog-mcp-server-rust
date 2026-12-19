@@ -338,7 +338,6 @@ dependencies = [
 name = "backlog-rate-limit"
 version = "0.2.0"
 dependencies = [
- "backlog-api-client",
  "backlog-api-core",
  "backlog-client",
  "serde",

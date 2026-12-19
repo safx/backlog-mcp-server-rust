@@ -1,27 +1,25 @@
 use backlog_api_core::ApiRateLimit;
 use serde::{Deserialize, Serialize};
 
-/// Response from the rate limit API endpoint.
-///
-/// Contains rate limit information organized by operation type.
+/// Response from `GET /api/v2/rateLimit`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RateLimitResponse {
+    /// Quotas grouped by operation in the `rateLimit` field.
     #[serde(rename = "rateLimit")]
     pub rate_limit: RateLimitInfo,
 }
 
-/// Rate limit information for different operation types.
-///
-/// Each field contains limit, remaining, and reset timestamp for:
-/// - `read`: Read operations (e.g., GET requests)
-/// - `update`: Update operations (e.g., POST, PUT, DELETE requests)
-/// - `search`: Search operations
-/// - `icon`: Icon-related operations
+/// Each [`ApiRateLimit`] reports the limit, remaining requests, and reset time
+/// in Unix seconds for one operation category.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RateLimitInfo {
+    /// Read operations.
     pub read: ApiRateLimit,
+    /// Write operations, including deletions.
     pub update: ApiRateLimit,
+    /// Search operations.
     pub search: ApiRateLimit,
+    /// Icon requests.
     pub icon: ApiRateLimit,
 }
 

@@ -1,145 +1,87 @@
+#![cfg(feature = "client")]
+
 mod common;
 
+use backlog_api_core::{Error, Result};
 use backlog_client::Client;
-use backlog_rate_limit::*;
-use common::*;
+use backlog_rate_limit::RateLimitApi;
+use common::rate_limit_json;
+use serde_json::json;
+use std::io;
 use wiremock::{
-    matchers::{method, path},
-    Mock, MockServer, ResponseTemplate,
+    matchers::{header, method, path},
+    Mock, MockServer, Request, ResponseTemplate,
 };
 
-async fn setup_api(server: &MockServer) -> RateLimitApi {
+async fn setup_api() -> (MockServer, RateLimitApi) {
+    let server = MockServer::start().await;
     let client = Client::new(&server.uri())
-        .expect("Client::new should succeed with valid mock server URI")
+        .expect("valid mock server URL")
         .with_api_key("test_api_key");
-    RateLimitApi::new(client)
+    (server, RateLimitApi::new(client))
 }
 
 #[tokio::test]
-async fn test_get_rate_limit_success() {
-    let server = setup_server().await;
-    let api = setup_api(&server).await;
-    let expected_response = rate_limit_json();
-
+async fn test_get_rate_limit_success() -> Result<()> {
+    let (server, api) = setup_api().await;
+    let body = rate_limit_json();
     Mock::given(method("GET"))
         .and(path("/api/v2/rateLimit"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(&expected_response))
+        .and(header("Backlog-API-Key", "test_api_key"))
+        .and(|req: &Request| req.url.query().is_none() && req.body.is_empty())
+        .respond_with(ResponseTemplate::new(200).set_body_json(&body))
+        .expect(1)
         .mount(&server)
         .await;
 
-    let result = api.get_rate_limit().await;
-    let response = result.expect("get_rate_limit should succeed");
-    assert_eq!(response.rate_limit.read.limit, 600);
-    assert_eq!(response.rate_limit.read.remaining, 598);
-    assert_eq!(response.rate_limit.read.reset, 1603881873);
-
-    assert_eq!(response.rate_limit.update.limit, 150);
-    assert_eq!(response.rate_limit.update.remaining, 149);
-    assert_eq!(response.rate_limit.update.reset, 1603881873);
-
-    assert_eq!(response.rate_limit.search.limit, 150);
-    assert_eq!(response.rate_limit.search.remaining, 150);
-    assert_eq!(response.rate_limit.search.reset, 1603881873);
-
-    assert_eq!(response.rate_limit.icon.limit, 60);
-    assert_eq!(response.rate_limit.icon.remaining, 59);
-    assert_eq!(response.rate_limit.icon.reset, 1603881873);
+    let response = api.get_rate_limit().await?;
+    assert_eq!(serde_json::to_value(response)?, body);
+    Ok(())
 }
 
 #[tokio::test]
 async fn test_get_rate_limit_api_error() {
-    let server = setup_server().await;
-    let api = setup_api(&server).await;
-    let error_response = serde_json::json!({
-        "errors": [
-            {
-                "message": "No api key.",
-                "code": 1,
-                "errorInfo": "problem with the api key",
-                "moreInfo": ""
-            }
-        ]
-    });
+    for (status, code, message) in [
+        (401, 1, "No api key."),
+        (403, 11, "Access denied."),
+        (429, 13, "Too many requests."),
+        (500, 0, "Internal server error"),
+    ] {
+        let (server, api) = setup_api().await;
+        let body = json!({"errors": [{"code": code, "message": message, "moreInfo": ""}]});
+        Mock::given(method("GET"))
+            .and(path("/api/v2/rateLimit"))
+            .respond_with(ResponseTemplate::new(status).set_body_json(body))
+            .expect(1)
+            .mount(&server)
+            .await;
 
-    Mock::given(method("GET"))
-        .and(path("/api/v2/rateLimit"))
-        .respond_with(ResponseTemplate::new(401).set_body_json(&error_response))
-        .mount(&server)
-        .await;
-
-    let result = api.get_rate_limit().await;
-    let err = result.expect_err("should return 401 error");
-    assert!(matches!(
-        err,
-        backlog_api_core::Error::HttpStatus { status: 401, .. }
-    ));
+        let error = api.get_rate_limit().await.unwrap_err();
+        let Error::HttpStatus {
+            status: actual,
+            errors,
+            ..
+        } = error
+        else {
+            panic!("expected HTTP {status}, got {error:?}");
+        };
+        assert_eq!(actual, status);
+        assert_eq!(errors.len(), 1);
+        assert_eq!(errors[0].code, code);
+        assert_eq!(errors[0].message, message);
+        assert_eq!(errors[0].more_info.as_deref(), Some(""));
+    }
 }
 
 #[tokio::test]
 async fn test_get_rate_limit_network_error() {
-    // Use an invalid URL that will fail to connect
-    let client = Client::new("http://invalid-domain-that-does-not-exist.local")
-        .expect("Client::new should succeed even with unreachable URL")
-        .with_api_key("test_api_key");
-    let api = RateLimitApi::new(client);
-
-    let result = api.get_rate_limit().await;
-    let err = result.expect_err("should fail with network error");
-    assert!(matches!(err, backlog_api_core::Error::Http(_)));
-}
-
-#[tokio::test]
-async fn test_get_rate_limit_forbidden() {
-    let server = setup_server().await;
-    let api = setup_api(&server).await;
-    let error_response = serde_json::json!({
-        "errors": [
-            {
-                "message": "Access denied.",
-                "code": 11,
-                "moreInfo": ""
-            }
-        ]
-    });
-
+    let (server, api) = setup_api().await;
     Mock::given(method("GET"))
         .and(path("/api/v2/rateLimit"))
-        .respond_with(ResponseTemplate::new(403).set_body_json(&error_response))
+        .respond_with_err(|_: &Request| io::Error::from(io::ErrorKind::ConnectionReset))
+        .expect(1)
         .mount(&server)
         .await;
 
-    let result = api.get_rate_limit().await;
-    let err = result.expect_err("should return 403 error");
-    assert!(matches!(
-        err,
-        backlog_api_core::Error::HttpStatus { status: 403, .. }
-    ));
-}
-
-#[tokio::test]
-async fn test_get_rate_limit_server_error() {
-    let server = setup_server().await;
-    let api = setup_api(&server).await;
-    let error_response = serde_json::json!({
-        "errors": [
-            {
-                "message": "Internal server error",
-                "code": 0,
-                "moreInfo": ""
-            }
-        ]
-    });
-
-    Mock::given(method("GET"))
-        .and(path("/api/v2/rateLimit"))
-        .respond_with(ResponseTemplate::new(500).set_body_json(&error_response))
-        .mount(&server)
-        .await;
-
-    let result = api.get_rate_limit().await;
-    let err = result.expect_err("should return 500 error");
-    assert!(matches!(
-        err,
-        backlog_api_core::Error::HttpStatus { status: 500, .. }
-    ));
+    assert!(matches!(api.get_rate_limit().await, Err(Error::Http(_))));
 }
