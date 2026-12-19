@@ -3,6 +3,7 @@
 .openapi-tmp/
 .clinerules
 .claude/settings.local.json
+/.claude/worktrees/
 .serena/cache
 requirements/
 .worktree/
