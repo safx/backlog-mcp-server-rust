@@ -120,9 +120,164 @@ async fn writable_tools_are_listed_only_when_their_feature_is_enabled() {
         (cfg!(feature = "wiki_writable"), "wiki_update"),
         (cfg!(feature = "git_writable"), "git_pr_comment_add"),
         (cfg!(feature = "document_writable"), "document_add"),
+        (cfg!(feature = "document_writable"), "document_delete"),
+        (cfg!(feature = "document_writable"), "document_update"),
+        (cfg!(feature = "document_writable"), "document_tag_add"),
+        (cfg!(feature = "document_writable"), "document_tag_remove"),
+        (
+            cfg!(feature = "document_writable"),
+            "document_attachment_add",
+        ),
+        (
+            cfg!(feature = "document_writable"),
+            "document_content_update",
+        ),
+        (cfg!(feature = "document_writable"), "document_content_edit"),
     ];
     for (enabled, name) in writable_tools {
         assert_eq!(listed(name), enabled, "{name}");
     }
     assert!(listed("issue_details_get") && listed("wiki_details_get"));
+}
+
+#[tokio::test]
+async fn downloads_reject_unknown_formats_before_contacting_backlog() {
+    let server = MockServer::start().await;
+    let downloads = [
+        (
+            "document_attachment_download",
+            json!({"document_id": "a".repeat(32), "attachment_id": 1}),
+        ),
+        (
+            "issue_attachment_download",
+            json!({"issue_id_or_key":"TEST-1", "attachment_id": 1}),
+        ),
+        (
+            "file_shared_download",
+            json!({"project_id_or_key":"TEST", "shared_file_id": 1}),
+        ),
+        (
+            "git_pr_attachment_download",
+            json!({"project_id_or_key":"TEST", "repo_id_or_name":"repo", "pr_number":1, "attachment_id": 1}),
+        ),
+        (
+            "wiki_attachment_download",
+            json!({"wiki_id":1, "attachment_id": 1}),
+        ),
+    ];
+    let requests = (2..)
+        .zip(downloads)
+        .map(|(id, (name, mut args))| {
+            args["format"] = json!("TEXT");
+            call(id, name, args)
+        })
+        .collect();
+    let replies = exchange(&server, "", requests).await;
+    for reply in &replies[1..] {
+        assert_eq!(reply["result"]["isError"], true, "{reply}");
+        assert_eq!(
+            reply["result"]["content"][0]["text"],
+            "Invalid format 'TEXT'. Valid options: 'image', 'text', 'raw'"
+        );
+    }
+    assert!(server.received_requests().await.unwrap().is_empty());
+}
+
+fn issue_fixture() -> Value {
+    serde_json::from_str(include_str!(
+        "../../crates/backlog-issue/tests/fixtures/issue.json"
+    ))
+    .unwrap()
+}
+
+#[tokio::test]
+async fn comment_list_checks_the_same_issue_and_filters_user_details() {
+    use wiremock::matchers::query_param;
+    let server = MockServer::start().await;
+    let issue = issue_fixture();
+    Mock::given(method("GET"))
+        .and(path("/api/v2/issues/MFP-1"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(&issue))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let comment = json!({
+        "id": 1, "content": "hello", "changeLog": [], "createdUser": issue["createdUser"],
+        "created": issue["created"], "updated": issue["updated"], "stars": [], "notifications": []
+    });
+    Mock::given(method("GET"))
+        .and(path("/api/v2/issues/MFP-1/comments"))
+        .and(query_param("count", "3"))
+        .and(query_param("order", "desc"))
+        .respond_with(ResponseTemplate::new(200).set_body_json([comment]))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let request = call(
+        2,
+        "issue_comment_list_get",
+        json!({"issue_id_or_key":" MFP-1 ", "count":3, "order":"DESC"}),
+    );
+    let replies = exchange(&server, "", vec![request]).await;
+    let comments = common::content(&replies[1]);
+    assert_eq!(comments[0]["content"], "hello");
+    assert_eq!(comments[0]["createdUser"]["id"], issue["createdUser"]["id"]);
+    assert!(comments[0]["createdUser"].get("mailAddress").is_none());
+}
+
+#[cfg(feature = "issue_writable")]
+#[tokio::test]
+async fn issue_update_resolves_options_and_keeps_repeated_values_in_order() {
+    use wiremock::matchers::body_string;
+    let server = MockServer::start().await;
+    let issue = issue_fixture();
+    Mock::given(method("GET"))
+        .and(path("/api/v2/issues/MFP-1"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(&issue))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let fields: Vec<_> = (5..=8).map(|id| json!({
+        "id": id, "projectId": 14165, "name": format!("Field{id}"), "typeId": id,
+        "description": "", "required": false, "displayOrder": 0,
+        "items": [{"id": 1, "name": "A", "displayOrder": 1}, {"id": 2, "name": "B", "displayOrder": 2}]
+    })).collect();
+    Mock::given(method("GET"))
+        .and(path("/api/v2/projects/14165/customFields"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(fields))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("PATCH"))
+        .and(path("/api/v2/issues/MFP-1"))
+        .and(body_string(concat!(
+            "description=&customField_5=2&customField_5_otherValue=x%2By",
+            "&customField_6=2&customField_6=1&customField_6=2&customField_6_otherValue=",
+            "&customField_7=1&customField_7=2&customField_8=1"
+        )))
+        .respond_with(ResponseTemplate::new(200).set_body_json(&issue))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let update = call(
+        2,
+        "issue_update",
+        json!({
+            "issue_id_or_key": " MFP-1 ", "description": "",
+            "custom_fields": {
+                "Field5": {"name": "B", "other": "x+y"},
+                "Field6": {"items": ["B", "A", "B"], "other": ""},
+                "Field7": ["A", "B"], "Field8": "A"
+            }
+        }),
+    );
+    let replies = exchange(&server, "", vec![update]).await;
+    assert_eq!(
+        common::content(&replies[1]),
+        json!({
+            "issueKey":"MFP-1", "summary": issue["summary"], "status": issue["status"]["name"],
+            "updated": issue["updated"]
+        })
+    );
 }

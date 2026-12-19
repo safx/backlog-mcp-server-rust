@@ -1,37 +1,18 @@
-use crate::error::{Error, Result};
+use crate::error::Result;
+use backlog_api_client::backlog_project::GetProjectDetailParams;
 use backlog_api_client::client::BacklogApiClient;
 use backlog_core::identifier::ProjectId;
 use backlog_core::{ProjectIdOrKey, ProjectKey};
 use backlog_domain_models::Project;
-use dashmap::DashMap;
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tokio::sync::RwLock;
+use tokio::sync::Mutex;
 
-/// Cache entry
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 struct CacheEntry {
-    /// Cached project
     project: Arc<Project>,
-    /// Time when cached
     cached_at: Instant,
-}
-
-impl CacheEntry {
-    fn new(project: Arc<Project>) -> Self {
-        Self {
-            project,
-            cached_at: Instant::now(),
-        }
-    }
-
-    fn is_expired(&self, ttl: &Option<Duration>) -> bool {
-        if let Some(ttl) = ttl {
-            self.cached_at.elapsed() > *ttl
-        } else {
-            false
-        }
-    }
 }
 
 /// Cache configuration
@@ -43,96 +24,101 @@ pub struct CacheConfig {
     pub max_size: Option<usize>,
 }
 
+/// Both indexes and the eviction order change together under one lock.
+#[derive(Debug, Default)]
+struct CacheState {
+    by_id: HashMap<ProjectId, CacheEntry>,
+    by_key: HashMap<ProjectKey, ProjectId>,
+    access_order: Vec<ProjectId>,
+}
+
+impl CacheState {
+    fn remove(&mut self, id: ProjectId) {
+        if let Some(entry) = self.by_id.remove(&id) {
+            self.by_key.remove(&entry.project.project_key);
+            self.access_order.retain(|&other| other != id);
+        }
+    }
+
+    fn insert(&mut self, project: Arc<Project>, max_size: Option<usize>) {
+        if max_size == Some(0) {
+            return;
+        }
+
+        // A rename or a reassigned key replaces its old mapping before counting capacity.
+        let id = project.id;
+        self.remove(id);
+        if let Some(&previous) = self.by_key.get(&project.project_key) {
+            self.remove(previous);
+        }
+        if max_size == Some(self.by_id.len())
+            && let Some(&oldest) = self.access_order.first()
+        {
+            self.remove(oldest);
+        }
+
+        self.by_key.insert(project.project_key.clone(), id);
+        self.by_id.insert(
+            id,
+            CacheEntry {
+                project,
+                cached_at: Instant::now(),
+            },
+        );
+        self.access_order.push(id);
+    }
+
+    fn get(&mut self, id: ProjectId, ttl: Option<Duration>) -> Option<Arc<Project>> {
+        let entry = self.by_id.get(&id)?;
+        if ttl.is_some_and(|ttl| entry.cached_at.elapsed() > ttl) {
+            self.remove(id);
+            return None;
+        }
+
+        self.access_order.retain(|&other| other != id);
+        self.access_order.push(id);
+        Some(Arc::clone(&entry.project))
+    }
+}
+
 /// Manages project information cache
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ProjectCacheManager {
-    by_id: Arc<DashMap<ProjectId, CacheEntry>>,
-    by_key: Arc<DashMap<ProjectKey, CacheEntry>>,
-    config: Arc<RwLock<CacheConfig>>,
-    /// Track access order for LRU eviction
-    access_order: Arc<RwLock<Vec<ProjectId>>>,
+    state: Arc<Mutex<CacheState>>,
+    config: CacheConfig,
 }
 
 impl ProjectCacheManager {
     pub fn new() -> Self {
-        Self::with_config(CacheConfig::default())
+        Self::default()
     }
 
     pub fn with_config(config: CacheConfig) -> Self {
         Self {
-            by_id: Arc::new(DashMap::new()),
-            by_key: Arc::new(DashMap::new()),
-            config: Arc::new(RwLock::new(config)),
-            access_order: Arc::new(RwLock::new(Vec::new())),
+            config,
+            ..Self::default()
         }
     }
 
     pub async fn cache_project(&self, project: Project) {
-        let project_arc = Arc::new(project);
-        let entry = CacheEntry::new(project_arc.clone());
-        let project_id = project_arc.id;
-        let project_key = project_arc.project_key.clone();
+        self.insert(Arc::new(project)).await;
+    }
 
-        let config = self.config.read().await;
-        if let Some(max_size) = config.max_size {
-            let current_size = self.by_id.len();
-            if current_size >= max_size {
-                // LRU eviction: remove oldest entry
-                let mut access_order = self.access_order.write().await;
-                if let Some(oldest_id) = access_order.first().cloned() {
-                    if let Some((_, entry)) = self.by_id.remove(&oldest_id) {
-                        self.by_key.remove(&entry.project.project_key);
-                    }
-                    access_order.remove(0);
-                }
-            }
-        }
-        drop(config);
-
-        self.by_id.insert(project_id, entry.clone());
-        self.by_key.insert(project_key, entry);
-
-        let mut access_order = self.access_order.write().await;
-        access_order.retain(|&id| id != project_id);
-        access_order.push(project_id);
+    async fn insert(&self, project: Arc<Project>) {
+        self.state
+            .lock()
+            .await
+            .insert(project, self.config.max_size);
     }
 
     pub async fn get_from_cache_by_id(&self, id: &ProjectId) -> Option<Arc<Project>> {
-        let config = self.config.read().await;
-        if let Some(entry) = self.by_id.get(id) {
-            if !entry.is_expired(&config.ttl) {
-                let mut access_order = self.access_order.write().await;
-                access_order.retain(|&project_id| project_id != *id);
-                access_order.push(*id);
-                return Some(entry.project.clone());
-            } else {
-                drop(entry);
-                self.by_id.remove(id);
-                if let Some((_, cache_entry)) = self.by_id.remove_if(id, |_, _| true) {
-                    self.by_key.remove(&cache_entry.project.project_key);
-                }
-            }
-        }
-        None
+        self.state.lock().await.get(*id, self.config.ttl)
     }
 
     pub async fn get_from_cache_by_key(&self, key: &ProjectKey) -> Option<Arc<Project>> {
-        let config = self.config.read().await;
-        if let Some(entry) = self.by_key.get(key) {
-            if !entry.is_expired(&config.ttl) {
-                let project_id = entry.project.id;
-                let mut access_order = self.access_order.write().await;
-                access_order.retain(|&id| id != project_id);
-                access_order.push(project_id);
-                return Some(entry.project.clone());
-            } else {
-                let project_id = entry.project.id;
-                drop(entry);
-                self.by_key.remove(key);
-                self.by_id.remove(&project_id);
-            }
-        }
-        None
+        let mut state = self.state.lock().await;
+        let id = *state.by_key.get(key)?;
+        state.get(id, self.config.ttl)
     }
 
     pub async fn get_by_id(
@@ -143,13 +129,7 @@ impl ProjectCacheManager {
         if let Some(project) = self.get_from_cache_by_id(id).await {
             return Ok(project);
         }
-
-        use backlog_api_client::backlog_project::GetProjectDetailParams;
-        let params = GetProjectDetailParams::new(ProjectIdOrKey::Id(*id));
-        let project = client.project().get_project(params).await?;
-
-        self.cache_project(project.clone()).await;
-        Ok(Arc::new(project))
+        self.fetch(ProjectIdOrKey::Id(*id), client).await
     }
 
     pub async fn get_by_key(
@@ -160,13 +140,18 @@ impl ProjectCacheManager {
         if let Some(project) = self.get_from_cache_by_key(key).await {
             return Ok(project);
         }
+        self.fetch(ProjectIdOrKey::Key(key.clone()), client).await
+    }
 
-        use backlog_api_client::backlog_project::GetProjectDetailParams;
-        let params = GetProjectDetailParams::new(ProjectIdOrKey::Key(key.clone()));
-        let project = client.project().get_project(params).await?;
-
-        self.cache_project(project.clone()).await;
-        Ok(Arc::new(project))
+    async fn fetch(
+        &self,
+        id_or_key: ProjectIdOrKey,
+        client: &BacklogApiClient,
+    ) -> Result<Arc<Project>> {
+        let params = GetProjectDetailParams::new(id_or_key);
+        let project = Arc::new(client.project().get_project(params).await?);
+        self.insert(Arc::clone(&project)).await;
+        Ok(project)
     }
 
     pub async fn resolve(
@@ -175,34 +160,25 @@ impl ProjectCacheManager {
         client: &BacklogApiClient,
     ) -> Result<Arc<Project>> {
         match id_or_key {
-            ProjectIdOrKey::Id(id) => self.get_by_id(id, client).await,
+            ProjectIdOrKey::Id(id) | ProjectIdOrKey::EitherIdOrKey(id, _) => {
+                self.get_by_id(id, client).await
+            }
             ProjectIdOrKey::Key(key) => self.get_by_key(key, client).await,
-            ProjectIdOrKey::EitherIdOrKey(id, _) => self.get_by_id(id, client).await,
         }
     }
 
     pub async fn clear(&self) {
-        self.by_id.clear();
-        self.by_key.clear();
-        let mut access_order = self.access_order.write().await;
-        access_order.clear();
+        *self.state.lock().await = CacheState::default();
     }
 
     pub async fn size(&self) -> usize {
-        self.by_id.len()
-    }
-}
-
-impl Default for ProjectCacheManager {
-    fn default() -> Self {
-        Self::new()
+        self.state.lock().await.by_id.len()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use backlog_api_client::backlog_project::GetProjectDetailParams;
     use backlog_api_client::client::BacklogApiClient;
     use backlog_core::identifier::{Identifier, ProjectId};
     use backlog_core::{ProjectIdOrKey, ProjectKey};
@@ -413,7 +389,9 @@ mod tests {
             });
         }
 
-        while tasks.join_next().await.is_some() {}
+        while let Some(result) = tasks.join_next().await {
+            result.unwrap();
+        }
 
         for i in 0..10 {
             let project_id = ProjectId::new(i);
@@ -445,6 +423,83 @@ mod tests {
 
         let expired = cache.get_from_cache_by_id(&project_id).await;
         assert!(expired.is_none());
+
+        cache
+            .cache_project(create_test_project(111, "REFRESHED"))
+            .await;
+        assert!(
+            cache
+                .get_from_cache_by_key(&project.project_key)
+                .await
+                .is_none()
+        );
+        assert!(cache.get_from_cache_by_id(&project_id).await.is_some());
+    }
+
+    #[tokio::test]
+    async fn refreshing_at_capacity_keeps_other_projects() {
+        let cache = ProjectCacheManager::with_config(CacheConfig {
+            ttl: None,
+            max_size: Some(2),
+        });
+        cache.cache_project(create_test_project(1, "FIRST")).await;
+        cache.cache_project(create_test_project(2, "SECOND")).await;
+        cache.cache_project(create_test_project(2, "SECOND")).await;
+
+        let first = ProjectKey::from_str("FIRST").unwrap();
+        assert!(cache.get_from_cache_by_key(&first).await.is_some());
+        cache.cache_project(create_test_project(3, "THIRD")).await;
+        assert!(
+            cache
+                .get_from_cache_by_id(&ProjectId::new(2))
+                .await
+                .is_none()
+        );
+        assert!(cache.get_from_cache_by_key(&first).await.is_some());
+    }
+
+    #[tokio::test]
+    async fn renaming_a_project_removes_the_old_key() {
+        let cache = ProjectCacheManager::new();
+        cache.cache_project(create_test_project(1, "OLD")).await;
+        cache.cache_project(create_test_project(1, "NEW")).await;
+
+        let old = ProjectKey::from_str("OLD").unwrap();
+        assert!(cache.get_from_cache_by_key(&old).await.is_none());
+        let project = cache
+            .get_from_cache_by_id(&ProjectId::new(1))
+            .await
+            .unwrap();
+        assert_eq!(project.project_key.as_ref(), "NEW");
+    }
+
+    #[tokio::test]
+    async fn reassigning_a_key_removes_the_old_id() {
+        let cache = ProjectCacheManager::new();
+        cache.cache_project(create_test_project(1, "SHARED")).await;
+        cache.cache_project(create_test_project(2, "SHARED")).await;
+
+        assert!(
+            cache
+                .get_from_cache_by_id(&ProjectId::new(1))
+                .await
+                .is_none()
+        );
+        let key = ProjectKey::from_str("SHARED").unwrap();
+        assert_eq!(
+            cache.get_from_cache_by_key(&key).await.unwrap().id,
+            ProjectId::new(2)
+        );
+    }
+
+    #[tokio::test]
+    async fn zero_capacity_disables_caching() {
+        let cache = ProjectCacheManager::with_config(CacheConfig {
+            ttl: None,
+            max_size: Some(0),
+        });
+        cache.cache_project(create_test_project(1, "FIRST")).await;
+        assert_eq!(cache.size().await, 0);
     }
 
     #[tokio::test]

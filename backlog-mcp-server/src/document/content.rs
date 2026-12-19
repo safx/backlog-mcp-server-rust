@@ -73,6 +73,7 @@ pub(crate) fn page(plain: &str, start_line: u32, limit: u32, search: Option<&Reg
 
 /// Replaces `old` with `new` in `plain`. Exactly one occurrence is required unless
 /// `replace_all`. Returns the new body and the number of replacements.
+#[cfg(any(test, feature = "document_writable"))]
 pub(crate) fn apply_edit(
     plain: &str,
     old: &str,

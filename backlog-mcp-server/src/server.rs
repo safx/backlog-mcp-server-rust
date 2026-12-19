@@ -1,5 +1,3 @@
-#![allow(unused_imports, dead_code)]
-
 use crate::file_utils::{FileFormat, SerializableFile};
 #[cfg(feature = "issue_writable")]
 use crate::issue::request::{
@@ -9,7 +7,9 @@ use crate::issue::request::{
 use crate::issue::request::{
     GetIssueCommentsRequest, GetIssueSharedFilesRequest, GetRelatedIssuesRequest,
 };
-use crate::issue::response_transformer::{IssueResponse, IssueWriteResult, RelatedIssueResponse};
+use crate::issue::response_transformer::IssueResponse;
+#[cfg(feature = "issue_writable")]
+use crate::issue::response_transformer::{IssueWriteResult, RelatedIssueResponse};
 use crate::{
     document::{
         self,
@@ -68,8 +68,7 @@ use crate::access_control::AccessControl;
 #[cfg(feature = "git_writable")]
 use crate::git::request::AddPullRequestCommentRequest;
 use crate::util::json_block;
-use backlog_api_client::client::BacklogApiClient;
-use rmcp::handler::server::router::tool;
+use backlog_api_client::{DownloadedFile, client::BacklogApiClient};
 use rmcp::{
     ErrorData as McpError, RoleServer,
     handler::server::{
@@ -98,6 +97,15 @@ pub struct Server {
 
 type McpResult = Result<CallToolResult, McpError>;
 
+fn json_result(value: impl serde::Serialize) -> McpResult {
+    Ok(CallToolResult::success(vec![json_block(value)?]))
+}
+
+fn file_result(file: DownloadedFile, format: Option<FileFormat>) -> McpResult {
+    let file = SerializableFile::new(file, format)?;
+    Ok(CallToolResult::success(vec![file.try_into()?]))
+}
+
 #[tool_router]
 impl Server {
     pub fn new() -> Result<Self, Box<dyn std::error::Error>> {
@@ -105,7 +113,7 @@ impl Server {
             .map_err(|_| "BACKLOG_BASE_URL environment variable not set")?;
         let api_key = env::var("BACKLOG_API_KEY")
             .map_err(|_| "BACKLOG_API_KEY environment variable not set")?;
-        let prefix = env::var("BACKLOG_PREFIX").unwrap_or("backlog_".to_string());
+        let prefix = env::var("BACKLOG_PREFIX").unwrap_or_else(|_| "backlog_".to_string());
 
         eprintln!("Initializing with base_url: {base_url}");
 
@@ -158,15 +166,15 @@ impl Server {
             return tool_router;
         }
 
-        let original_keys: Vec<_> = tool_router.map.keys().cloned().collect();
-        for key in original_keys {
-            let new_key = format!("{}{}", prefix, key);
-            if let Some(mut route) = tool_router.map.remove(&key) {
-                // Update the tool name in the attribute
-                route.attr.name = new_key.clone().into();
-                tool_router.map.insert(new_key.into(), route);
-            }
-        }
+        tool_router.map = tool_router
+            .map
+            .into_iter()
+            .map(|(key, mut route)| {
+                let name = format!("{prefix}{key}");
+                route.attr.name = name.clone().into();
+                (name.into(), route)
+            })
+            .collect();
         tool_router
     }
 
@@ -179,9 +187,8 @@ impl Server {
         request: Parameters<GetRepositoryListRequest>,
     ) -> McpResult {
         let repositories =
-            git::bridge::get_repository_list(self.client.clone(), request.0, &self.access_control)
-                .await?;
-        Ok(CallToolResult::success(vec![json_block(repositories)?]))
+            git::bridge::get_repository_list(&self.client, request.0, &self.access_control).await?;
+        json_result(repositories)
     }
 
     #[tool(
@@ -193,9 +200,8 @@ impl Server {
         request: Parameters<GetRepositoryDetailsRequest>,
     ) -> McpResult {
         let repository =
-            git::bridge::get_repository(self.client.clone(), request.0, &self.access_control)
-                .await?;
-        Ok(CallToolResult::success(vec![json_block(repository)?]))
+            git::bridge::get_repository(&self.client, request.0, &self.access_control).await?;
+        json_result(repository)
     }
 
     #[tool(
@@ -203,13 +209,10 @@ impl Server {
         annotations(read_only_hint = true)
     )]
     async fn git_pr_list_get(&self, request: Parameters<ListPullRequestsRequest>) -> McpResult {
-        let pull_requests = git::bridge::get_pull_request_list(
-            self.client.clone(),
-            request.0,
-            &self.access_control,
-        )
-        .await?;
-        Ok(CallToolResult::success(vec![json_block(pull_requests)?]))
+        let pull_requests =
+            git::bridge::get_pull_request_list(&self.client, request.0, &self.access_control)
+                .await?;
+        json_result(pull_requests)
     }
 
     #[tool(
@@ -221,9 +224,8 @@ impl Server {
         request: Parameters<GetPullRequestDetailsRequest>,
     ) -> McpResult {
         let pull_request =
-            git::bridge::get_pull_request(self.client.clone(), request.0, &self.access_control)
-                .await?;
-        Ok(CallToolResult::success(vec![json_block(pull_request)?]))
+            git::bridge::get_pull_request(&self.client, request.0, &self.access_control).await?;
+        json_result(pull_request)
     }
 
     #[tool(
@@ -232,10 +234,9 @@ impl Server {
     )]
     async fn issue_details_get(&self, request: Parameters<GetIssueDetailsRequest>) -> McpResult {
         let issue =
-            issue::bridge::get_issue_details(self.client.clone(), request.0, &self.access_control)
-                .await?;
+            issue::bridge::get_issue_details(&self.client, request.0, &self.access_control).await?;
         let issue_response = IssueResponse::from(issue);
-        Ok(CallToolResult::success(vec![json_block(issue_response)?]))
+        json_result(issue_response)
     }
 
     #[tool(
@@ -243,13 +244,10 @@ impl Server {
         annotations(read_only_hint = true)
     )]
     async fn document_list_get(&self, request: Parameters<ListDocumentsRequest>) -> McpResult {
-        let documents = document::bridge::list_documents_bridge(
-            self.client.clone(),
-            request.0,
-            &self.access_control,
-        )
-        .await?;
-        Ok(CallToolResult::success(vec![json_block(documents)?]))
+        let documents =
+            document::bridge::list_documents_bridge(&self.client, request.0, &self.access_control)
+                .await?;
+        json_result(documents)
     }
 
     #[tool(
@@ -258,12 +256,12 @@ impl Server {
     )]
     async fn document_count_get(&self, request: Parameters<GetDocumentCountRequest>) -> McpResult {
         let count = document::bridge::get_document_count_bridge(
-            self.client.clone(),
+            &self.client,
             request.0,
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![json_block(count)?]))
+        json_result(count)
     }
 
     #[tool(
@@ -274,14 +272,11 @@ impl Server {
         &self,
         request: Parameters<GetDocumentDetailsRequest>,
     ) -> McpResult {
-        let document = document::bridge::get_document_details(
-            self.client.clone(),
-            request.0,
-            &self.access_control,
-        )
-        .await?;
+        let document =
+            document::bridge::get_document_details(&self.client, request.0, &self.access_control)
+                .await?;
 
-        Ok(CallToolResult::success(vec![json_block(document)?]))
+        json_result(document)
     }
 
     #[tool(
@@ -293,7 +288,7 @@ impl Server {
         request: Parameters<GetDocumentContentRequest>,
     ) -> McpResult {
         let mut page = document::bridge::get_document_content_bridge(
-            self.client.clone(),
+            &self.client,
             request.0,
             &self.access_control,
         )
@@ -314,13 +309,13 @@ impl Server {
         request: Parameters<GetDocumentCommentsRequest>,
     ) -> McpResult {
         let comments = document::bridge::get_document_comments_bridge(
-            self.client.clone(),
+            &self.client,
             request.0,
             &self.access_control,
         )
         .await?;
 
-        Ok(CallToolResult::success(vec![json_block(comments)?]))
+        json_result(comments)
     }
 
     #[tool(
@@ -331,22 +326,16 @@ impl Server {
         &self,
         request: Parameters<DownloadDocumentAttachmentRequest>,
     ) -> McpResult {
-        let explicit_format = request
-            .0
-            .format
-            .as_deref()
-            .map(str::parse::<FileFormat>)
-            .transpose()?;
+        let format = FileFormat::parse_optional(request.0.format.as_deref())?;
 
         let file = document::bridge::download_document_attachment_bridge(
-            self.client.clone(),
+            &self.client,
             request.0,
             &self.access_control,
         )
         .await?;
 
-        let response_data = SerializableFile::new(file, explicit_format)?;
-        Ok(CallToolResult::success(vec![response_data.try_into()?]))
+        file_result(file, format)
     }
 
     #[tool(
@@ -354,15 +343,10 @@ impl Server {
         annotations(read_only_hint = true)
     )]
     async fn document_tree_get(&self, request: Parameters<GetDocumentTreeRequest>) -> McpResult {
-        let document_tree = document::bridge::get_document_tree_tool(
-            self.client.clone(),
-            request.0,
-            &self.access_control,
-        )
-        .await?;
-        Ok(CallToolResult::success(vec![json_block(
-            document_tree.active_tree,
-        )?]))
+        let document_tree =
+            document::bridge::get_document_tree_tool(&self.client, request.0, &self.access_control)
+                .await?;
+        json_result(document_tree.active_tree)
     }
 
     #[tool(
@@ -374,12 +358,12 @@ impl Server {
         request: Parameters<GetVersionMilestoneListRequest>,
     ) -> McpResult {
         let milestones = issue::bridge::get_version_milestone_list(
-            self.client.clone(),
+            &self.client,
             request.0,
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![json_block(milestones)?]))
+        json_result(milestones)
     }
 
     #[tool(
@@ -391,14 +375,14 @@ impl Server {
         request: Parameters<GetIssuesByMilestoneNameRequest>,
     ) -> McpResult {
         let issues = issue::bridge::get_issues_by_milestone_name(
-            self.client.clone(),
+            &self.client,
             request.0,
             &self.access_control,
         )
         .await?;
         let issue_responses: Vec<IssueResponse> =
             issues.into_iter().map(IssueResponse::from).collect();
-        Ok(CallToolResult::success(vec![json_block(issue_responses)?]))
+        json_result(issue_responses)
     }
 
     #[tool(
@@ -410,13 +394,10 @@ impl Server {
         &self,
         request: Parameters<GetIssueCommentsRequest>,
     ) -> McpResult {
-        let comments = issue::bridge::get_issue_comments_impl(
-            self.client.clone(),
-            request.0,
-            &self.access_control,
-        )
-        .await?;
-        Ok(CallToolResult::success(vec![json_block(comments)?]))
+        let comments =
+            issue::bridge::get_issue_comments_impl(&self.client, request.0, &self.access_control)
+                .await?;
+        json_result(comments)
     }
 
     #[tool(
@@ -428,13 +409,10 @@ impl Server {
         &self,
         request: Parameters<GetAttachmentListRequest>,
     ) -> McpResult {
-        let attachments = issue::bridge::get_attachment_list_impl(
-            self.client.clone(),
-            request.0,
-            &self.access_control,
-        )
-        .await?;
-        Ok(CallToolResult::success(vec![json_block(attachments)?]))
+        let attachments =
+            issue::bridge::get_attachment_list_impl(&self.client, request.0, &self.access_control)
+                .await?;
+        json_result(attachments)
     }
 
     #[tool(
@@ -447,12 +425,12 @@ impl Server {
         request: Parameters<GetIssueSharedFilesRequest>,
     ) -> McpResult {
         let shared_files = issue::bridge::get_issue_shared_files_impl(
-            self.client.clone(),
+            &self.client,
             request.0,
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![json_block(shared_files)?]))
+        json_result(shared_files)
     }
 
     #[tool(
@@ -464,13 +442,10 @@ impl Server {
         &self,
         request: Parameters<GetRelatedIssuesRequest>,
     ) -> McpResult {
-        let response = issue::bridge::get_related_issues_impl(
-            self.client.clone(),
-            request.0,
-            &self.access_control,
-        )
-        .await?;
-        Ok(CallToolResult::success(vec![json_block(response)?]))
+        let response =
+            issue::bridge::get_related_issues_impl(&self.client, request.0, &self.access_control)
+                .await?;
+        json_result(response)
     }
 
     #[tool(
@@ -478,7 +453,7 @@ impl Server {
         annotations(read_only_hint = true)
     )]
     async fn user_list_get(&self, request: Parameters<GetUserListRequest>) -> McpResult {
-        let users = user::bridge::get_user_list_bridge(self.client.clone(), request.0).await?;
+        let users = user::bridge::get_user_list_bridge(&self.client, request.0).await?;
         Ok(CallToolResult::success(vec![ContentBlock::json(users)?]))
     }
 
@@ -490,22 +465,16 @@ impl Server {
         &self,
         request: Parameters<DownloadAttachmentRequest>,
     ) -> McpResult {
-        let explicit_format = request
-            .0
-            .format
-            .as_deref()
-            .map(str::parse::<FileFormat>)
-            .transpose()?;
+        let format = FileFormat::parse_optional(request.0.format.as_deref())?;
 
         let file = issue::bridge::download_issue_attachment_file(
-            self.client.clone(),
+            &self.client,
             request.0,
             &self.access_control,
         )
         .await?;
 
-        let response_data = SerializableFile::new(file, explicit_format)?;
-        Ok(CallToolResult::success(vec![response_data.try_into()?]))
+        file_result(file, format)
     }
 
     #[tool(
@@ -517,12 +486,12 @@ impl Server {
         request: Parameters<GetProjectStatusListRequest>,
     ) -> McpResult {
         let statuses = project::bridge::get_project_status_list_tool(
-            self.client.clone(),
+            &self.client,
             request.0,
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![json_block(statuses)?]))
+        json_result(statuses)
     }
 
     #[tool(
@@ -534,12 +503,12 @@ impl Server {
         request: Parameters<GetProjectIssueTypesRequest>,
     ) -> McpResult {
         let issue_types = project::bridge::get_project_issue_types_tool(
-            self.client.clone(),
+            &self.client,
             request.0,
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![json_block(issue_types)?]))
+        json_result(issue_types)
     }
 
     #[tool(
@@ -550,9 +519,8 @@ impl Server {
         &self,
         request: Parameters<GetPrioritiesRequest>,
     ) -> McpResult {
-        let priorities =
-            project::bridge::get_priorities_tool(self.client.clone(), request.0).await?;
-        Ok(CallToolResult::success(vec![json_block(priorities)?]))
+        let priorities = project::bridge::get_priorities_tool(&self.client, request.0).await?;
+        json_result(priorities)
     }
 
     #[tool(
@@ -564,12 +532,12 @@ impl Server {
         request: Parameters<GetCustomFieldListRequest>,
     ) -> McpResult {
         let custom_fields = project::bridge::get_custom_field_list_tool(
-            self.client.clone(),
+            &self.client,
             request.0,
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![json_block(custom_fields)?]))
+        json_result(custom_fields)
     }
 
     #[tool(
@@ -580,13 +548,10 @@ impl Server {
         &self,
         request: Parameters<GetSharedFilesListRequest>,
     ) -> McpResult {
-        let files = file::bridge::get_shared_files_list_tool(
-            self.client.clone(),
-            request.0,
-            &self.access_control,
-        )
-        .await?;
-        Ok(CallToolResult::success(vec![json_block(files)?]))
+        let files =
+            file::bridge::get_shared_files_list_tool(&self.client, request.0, &self.access_control)
+                .await?;
+        json_result(files)
     }
 
     #[tool(
@@ -597,22 +562,16 @@ impl Server {
         &self,
         request: Parameters<DownloadSharedFileRequest>,
     ) -> McpResult {
-        let explicit_format = request
-            .0
-            .format
-            .as_deref()
-            .map(str::parse::<FileFormat>)
-            .transpose()?;
+        let format = FileFormat::parse_optional(request.0.format.as_deref())?;
 
         let file = file::bridge::download_shared_file_bridge(
-            self.client.clone(),
+            &self.client,
             request.0,
             &self.access_control,
         )
         .await?;
 
-        let response_data = SerializableFile::new(file, explicit_format)?;
-        Ok(CallToolResult::success(vec![response_data.try_into()?]))
+        file_result(file, format)
     }
 
     #[tool(
@@ -624,12 +583,12 @@ impl Server {
         request: Parameters<GetPullRequestAttachmentListRequest>,
     ) -> McpResult {
         let attachments = git::bridge::get_pull_request_attachment_list_tool(
-            self.client.clone(),
+            &self.client,
             request.0,
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![json_block(attachments)?]))
+        json_result(attachments)
     }
 
     #[tool(
@@ -640,22 +599,16 @@ impl Server {
         &self,
         request: Parameters<DownloadPullRequestAttachmentRequest>,
     ) -> McpResult {
-        let explicit_format = request
-            .0
-            .format
-            .as_deref()
-            .map(str::parse::<FileFormat>)
-            .transpose()?;
+        let format = FileFormat::parse_optional(request.0.format.as_deref())?;
 
         let file = git::bridge::download_pr_attachment_bridge(
-            self.client.clone(),
+            &self.client,
             request.0,
             &self.access_control,
         )
         .await?;
 
-        let response_data = SerializableFile::new(file, explicit_format)?;
-        Ok(CallToolResult::success(vec![response_data.try_into()?]))
+        file_result(file, format)
     }
 
     #[tool(
@@ -667,12 +620,12 @@ impl Server {
         request: Parameters<GetPullRequestCommentListRequest>,
     ) -> McpResult {
         let comments = git::bridge::get_pull_request_comment_list_tool(
-            self.client.clone(),
+            &self.client,
             request.0,
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![json_block(comments)?]))
+        json_result(comments)
     }
 
     #[tool(
@@ -684,7 +637,7 @@ impl Server {
         let detail =
             wiki::bridge::get_wiki_detail(&client, request.0, &self.access_control).await?;
 
-        Ok(CallToolResult::success(vec![json_block(detail)?]))
+        json_result(detail)
     }
 
     #[tool(
@@ -695,7 +648,7 @@ impl Server {
         let client = self.client.lock().await;
         let wikis = wiki::bridge::get_wiki_list(&client, request.0, &self.access_control).await?;
 
-        Ok(CallToolResult::success(vec![json_block(wikis)?]))
+        json_result(wikis)
     }
 
     #[tool(
@@ -710,7 +663,7 @@ impl Server {
         let attachments =
             wiki::bridge::get_wiki_attachment_list(&client, request.0, &self.access_control)
                 .await?;
-        Ok(CallToolResult::success(vec![json_block(attachments)?]))
+        json_result(attachments)
     }
 
     #[tool(
@@ -722,18 +675,12 @@ impl Server {
         request: Parameters<DownloadWikiAttachmentRequest>,
     ) -> McpResult {
         let client = self.client.lock().await;
-        let explicit_format = request
-            .0
-            .format
-            .as_deref()
-            .map(str::parse::<FileFormat>)
-            .transpose()?;
+        let format = FileFormat::parse_optional(request.0.format.as_deref())?;
 
         let file = wiki::bridge::download_wiki_attachment(&client, request.0, &self.access_control)
             .await?;
 
-        let response_data = SerializableFile::new(file, explicit_format)?;
-        Ok(CallToolResult::success(vec![response_data.try_into()?]))
+        file_result(file, format)
     }
 }
 
@@ -747,11 +694,8 @@ impl Server {
     )]
     async fn issue_update(&self, request: Parameters<UpdateIssueRequest>) -> McpResult {
         let updated_issue =
-            issue::bridge::update_issue_impl(self.client.clone(), request.0, &self.access_control)
-                .await?;
-        Ok(CallToolResult::success(vec![json_block(
-            IssueWriteResult::from(updated_issue),
-        )?]))
+            issue::bridge::update_issue_impl(&self.client, request.0, &self.access_control).await?;
+        json_result(IssueWriteResult::from(updated_issue))
     }
 
     #[tool(
@@ -760,9 +704,8 @@ impl Server {
     )]
     async fn issue_comment_add(&self, request: Parameters<AddCommentRequest>) -> McpResult {
         let comment =
-            issue::bridge::add_comment_impl(self.client.clone(), request.0, &self.access_control)
-                .await?;
-        Ok(CallToolResult::success(vec![json_block(comment)?]))
+            issue::bridge::add_comment_impl(&self.client, request.0, &self.access_control).await?;
+        json_result(comment)
     }
 
     #[tool(
@@ -770,13 +713,10 @@ impl Server {
         annotations(destructive_hint = true, idempotent_hint = true)
     )]
     async fn issue_comment_update(&self, request: Parameters<UpdateCommentRequest>) -> McpResult {
-        let comment = issue::bridge::update_comment_impl(
-            self.client.clone(),
-            request.0,
-            &self.access_control,
-        )
-        .await?;
-        Ok(CallToolResult::success(vec![json_block(comment)?]))
+        let comment =
+            issue::bridge::update_comment_impl(&self.client, request.0, &self.access_control)
+                .await?;
+        json_result(comment)
     }
 
     #[tool(
@@ -785,11 +725,8 @@ impl Server {
     )]
     async fn issue_add(&self, request: Parameters<AddIssueRequest>) -> McpResult {
         let issue =
-            issue::bridge::add_issue_impl(self.client.clone(), request.0, &self.access_control)
-                .await?;
-        Ok(CallToolResult::success(vec![json_block(
-            IssueWriteResult::from(issue),
-        )?]))
+            issue::bridge::add_issue_impl(&self.client, request.0, &self.access_control).await?;
+        json_result(IssueWriteResult::from(issue))
     }
 
     #[tool(
@@ -801,15 +738,10 @@ impl Server {
         &self,
         request: Parameters<AddRelatedIssueRequest>,
     ) -> McpResult {
-        let related = issue::bridge::add_related_issue_impl(
-            self.client.clone(),
-            request.0,
-            &self.access_control,
-        )
-        .await?;
-        Ok(CallToolResult::success(vec![json_block(
-            RelatedIssueResponse::from(related),
-        )?]))
+        let related =
+            issue::bridge::add_related_issue_impl(&self.client, request.0, &self.access_control)
+                .await?;
+        json_result(RelatedIssueResponse::from(related))
     }
 
     #[tool(
@@ -821,15 +753,10 @@ impl Server {
         &self,
         request: Parameters<RemoveRelatedIssueRequest>,
     ) -> McpResult {
-        let related = issue::bridge::remove_related_issue_impl(
-            self.client.clone(),
-            request.0,
-            &self.access_control,
-        )
-        .await?;
-        Ok(CallToolResult::success(vec![json_block(
-            RelatedIssueResponse::from(related),
-        )?]))
+        let related =
+            issue::bridge::remove_related_issue_impl(&self.client, request.0, &self.access_control)
+                .await?;
+        json_result(RelatedIssueResponse::from(related))
     }
 }
 
@@ -844,7 +771,7 @@ impl Server {
         let client = self.client.lock().await;
         let wiki_detail =
             wiki::bridge::update_wiki(&client, request.0, &self.access_control).await?;
-        Ok(CallToolResult::success(vec![json_block(wiki_detail)?]))
+        json_result(wiki_detail)
     }
 }
 
@@ -860,12 +787,12 @@ impl Server {
         request: Parameters<AddPullRequestCommentRequest>,
     ) -> McpResult {
         let comment = git::bridge::add_pull_request_comment_bridge(
-            self.client.clone(),
+            &self.client,
             request.0,
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![json_block(comment)?]))
+        json_result(comment)
     }
 }
 
@@ -878,12 +805,12 @@ impl Server {
     )]
     async fn document_tag_add(&self, request: Parameters<DocumentTagsRequest>) -> McpResult {
         let tags = document::bridge::add_document_tag_bridge(
-            self.client.clone(),
+            &self.client,
             request.0,
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![json_block(tags)?]))
+        json_result(tags)
     }
 
     #[tool(
@@ -891,15 +818,9 @@ impl Server {
         annotations(destructive_hint = true)
     )]
     async fn document_tag_remove(&self, request: Parameters<DocumentTagsRequest>) -> McpResult {
-        document::bridge::remove_document_tag_bridge(
-            self.client.clone(),
-            request.0,
-            &self.access_control,
-        )
-        .await?;
-        Ok(CallToolResult::success(vec![json_block(
-            serde_json::json!({"success": true}),
-        )?]))
+        document::bridge::remove_document_tag_bridge(&self.client, request.0, &self.access_control)
+            .await?;
+        json_result(serde_json::json!({"success": true}))
     }
 
     #[tool(
@@ -911,13 +832,13 @@ impl Server {
         request: Parameters<AddDocumentAttachmentRequest>,
     ) -> McpResult {
         let attachment = document::bridge::add_document_attachment_bridge(
-            self.client.clone(),
+            &self.client,
             request.0,
             &self.access_control,
             &self.upload_dirs,
         )
         .await?;
-        Ok(CallToolResult::success(vec![json_block(attachment)?]))
+        json_result(attachment)
     }
 
     #[tool(
@@ -925,13 +846,10 @@ impl Server {
         annotations(destructive_hint = false)
     )]
     async fn document_add(&self, request: Parameters<AddDocumentRequest>) -> McpResult {
-        let document = document::bridge::add_document_bridge(
-            self.client.clone(),
-            request.0,
-            &self.access_control,
-        )
-        .await?;
-        Ok(CallToolResult::success(vec![json_block(document)?]))
+        let document =
+            document::bridge::add_document_bridge(&self.client, request.0, &self.access_control)
+                .await?;
+        json_result(document)
     }
 
     #[tool(
@@ -939,13 +857,10 @@ impl Server {
         annotations(destructive_hint = true)
     )]
     async fn document_delete(&self, request: Parameters<DeleteDocumentRequest>) -> McpResult {
-        let deleted_document = document::bridge::delete_document_bridge(
-            self.client.clone(),
-            request.0,
-            &self.access_control,
-        )
-        .await?;
-        Ok(CallToolResult::success(vec![json_block(deleted_document)?]))
+        let deleted_document =
+            document::bridge::delete_document_bridge(&self.client, request.0, &self.access_control)
+                .await?;
+        json_result(deleted_document)
     }
 
     #[tool(
@@ -953,13 +868,10 @@ impl Server {
         annotations(destructive_hint = true, idempotent_hint = true)
     )]
     async fn document_update(&self, request: Parameters<UpdateDocumentRequest>) -> McpResult {
-        let document = document::bridge::update_document_bridge(
-            self.client.clone(),
-            request.0,
-            &self.access_control,
-        )
-        .await?;
-        Ok(CallToolResult::success(vec![json_block(document)?]))
+        let document =
+            document::bridge::update_document_bridge(&self.client, request.0, &self.access_control)
+                .await?;
+        json_result(document)
     }
 
     #[tool(
@@ -971,12 +883,12 @@ impl Server {
         request: Parameters<UpdateDocumentContentRequest>,
     ) -> McpResult {
         let updated = document::bridge::update_document_content_bridge(
-            self.client.clone(),
+            &self.client,
             request.0,
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![json_block(updated)?]))
+        json_result(updated)
     }
 
     #[tool(
@@ -988,12 +900,12 @@ impl Server {
         request: Parameters<EditDocumentContentRequest>,
     ) -> McpResult {
         let edited = document::bridge::edit_document_content_bridge(
-            self.client.clone(),
+            &self.client,
             request.0,
             &self.access_control,
         )
         .await?;
-        Ok(CallToolResult::success(vec![json_block(edited)?]))
+        json_result(edited)
     }
 }
 

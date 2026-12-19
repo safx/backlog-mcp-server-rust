@@ -1,15 +1,14 @@
 use crate::access_control::AccessControl;
-use crate::error::{Error as McpError, Result};
+use crate::error::Result;
 use crate::file::request::{DownloadSharedFileRequest, GetSharedFilesListRequest};
 use backlog_api_client::{DownloadedFile, client::BacklogApiClient};
 use backlog_core::{ProjectIdOrKey, identifier::SharedFileId};
 use backlog_file::{GetFileParams, GetSharedFilesListParams, SharedFile};
 use std::str::FromStr;
-use std::sync::Arc;
 use tokio::sync::Mutex;
 
 pub(crate) async fn get_shared_files_list_tool(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     request: GetSharedFilesListRequest,
     access_control: &AccessControl,
 ) -> Result<Vec<SharedFile>> {
@@ -34,7 +33,7 @@ pub(crate) async fn get_shared_files_list_tool(
 }
 
 pub(crate) async fn download_shared_file_bridge(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     request: DownloadSharedFileRequest,
     access_control: &AccessControl,
 ) -> Result<DownloadedFile> {

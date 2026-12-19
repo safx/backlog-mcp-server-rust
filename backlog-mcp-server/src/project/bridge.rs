@@ -4,17 +4,17 @@ use crate::project::request::{
     GetCustomFieldListRequest, GetPrioritiesRequest, GetProjectIssueTypesRequest,
     GetProjectStatusListRequest,
 };
-use backlog_api_client::IssueType;
-use backlog_api_client::ProjectIdOrKey; // From backlog-core, re-exported by backlog-api-client
 use backlog_api_client::client::BacklogApiClient;
-use backlog_project::Priority;
-use backlog_project::Status; // Specific model from backlog-project
-use std::sync::Arc;
+use backlog_api_client::{IssueType, ProjectIdOrKey};
+use backlog_core::identifier::Identifier;
+use backlog_domain_models::{CustomFieldSettings, CustomFieldType, ListItem, ListSettings};
+use backlog_project::{GetCustomFieldListParams, Priority, Status};
+use serde_json::{Value, json};
 use tokio::sync::Mutex;
 
 /// Helper function to implement the get_project_status_list tool.
 pub(crate) async fn get_project_status_list_tool(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: GetProjectStatusListRequest,
     access_control: &AccessControl,
 ) -> Result<Vec<Status>> {
@@ -36,7 +36,7 @@ pub(crate) async fn get_project_status_list_tool(
 
 /// Helper function to implement the get_project_issue_types tool.
 pub(crate) async fn get_project_issue_types_tool(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: GetProjectIssueTypesRequest,
     access_control: &AccessControl,
 ) -> Result<Vec<IssueType>> {
@@ -55,7 +55,7 @@ pub(crate) async fn get_project_issue_types_tool(
 
 /// Helper function to implement the get_priorities tool.
 pub(crate) async fn get_priorities_tool(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     _req: GetPrioritiesRequest,
 ) -> Result<Vec<Priority>> {
     let client_guard = client.lock().await;
@@ -65,14 +65,10 @@ pub(crate) async fn get_priorities_tool(
 
 /// Helper function to implement the get_custom_field_list tool.
 pub(crate) async fn get_custom_field_list_tool(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: GetCustomFieldListRequest,
     access_control: &AccessControl,
-) -> Result<Vec<serde_json::Value>> {
-    use backlog_core::identifier::Identifier;
-    use backlog_project::GetCustomFieldListParams;
-    use serde_json::json;
-
+) -> Result<Vec<Value>> {
     let project_id = req.project_id_or_key.parse::<ProjectIdOrKey>()?;
 
     let client_guard = client.lock().await;
@@ -107,13 +103,7 @@ pub(crate) async fn get_custom_field_list_tool(
     Ok(formatted_fields)
 }
 
-fn generate_custom_field_info(
-    field: &backlog_domain_models::CustomFieldType,
-) -> (i64, Option<serde_json::Value>, serde_json::Value) {
-    use backlog_core::identifier::Identifier;
-    use backlog_domain_models::CustomFieldSettings;
-    use serde_json::json;
-
+fn generate_custom_field_info(field: &CustomFieldType) -> (i64, Option<&[ListItem]>, Value) {
     match &field.settings {
         CustomFieldSettings::Text => (1, None, json!("Sample text value")),
         CustomFieldSettings::TextArea => {
@@ -122,98 +112,34 @@ fn generate_custom_field_info(
         CustomFieldSettings::Numeric(_) => (3, None, json!(123.45)),
         CustomFieldSettings::Date(_) => (4, None, json!("2024-12-25")),
         CustomFieldSettings::SingleList(settings) => {
-            let items_json = Some(json!(
-                settings
-                    .items
-                    .iter()
-                    .map(|item| {
-                        json!({
-                            "id": item.id.value(),
-                            "name": item.name,
-                            "displayOrder": item.display_order
-                        })
-                    })
-                    .collect::<Vec<_>>()
-            ));
-
-            let example = if let Some(first_item) = settings.items.first() {
-                json!(first_item.name.clone())
-            } else {
-                json!("Select an option")
-            };
-
-            (5, items_json, example)
+            (5, Some(&settings.items), single_example(settings))
         }
         CustomFieldSettings::MultipleList(settings) => {
-            let items_json = Some(json!(
-                settings
-                    .items
-                    .iter()
-                    .map(|item| {
-                        json!({
-                            "id": item.id.value(),
-                            "name": item.name,
-                            "displayOrder": item.display_order
-                        })
-                    })
-                    .collect::<Vec<_>>()
-            ));
-
-            let example: Vec<_> = settings
-                .items
-                .iter()
-                .take(2)
-                .map(|item| item.name.clone())
-                .collect();
-
-            (6, items_json, json!(example))
+            (6, Some(&settings.items), multiple_example(settings))
         }
         CustomFieldSettings::Checkbox(settings) => {
-            let items_json = Some(json!(
-                settings
-                    .items
-                    .iter()
-                    .map(|item| {
-                        json!({
-                            "id": item.id.value(),
-                            "name": item.name,
-                            "displayOrder": item.display_order
-                        })
-                    })
-                    .collect::<Vec<_>>()
-            ));
-
-            let example: Vec<_> = settings
-                .items
-                .iter()
-                .take(2)
-                .map(|item| item.name.clone())
-                .collect();
-
-            (7, items_json, json!(example))
+            (7, Some(&settings.items), multiple_example(settings))
         }
         CustomFieldSettings::Radio(settings) => {
-            let items_json = Some(json!(
-                settings
-                    .items
-                    .iter()
-                    .map(|item| {
-                        json!({
-                            "id": item.id.value(),
-                            "name": item.name,
-                            "displayOrder": item.display_order
-                        })
-                    })
-                    .collect::<Vec<_>>()
-            ));
-
-            let example = if let Some(first_item) = settings.items.first() {
-                json!(first_item.name.clone())
-            } else {
-                json!("Select an option")
-            };
-
-            (8, items_json, example)
+            (8, Some(&settings.items), single_example(settings))
         }
     }
+}
+
+fn single_example(settings: &ListSettings) -> Value {
+    json!(
+        settings
+            .items
+            .first()
+            .map_or("Select an option", |item| item.name.as_str())
+    )
+}
+
+fn multiple_example(settings: &ListSettings) -> Value {
+    settings
+        .items
+        .iter()
+        .take(2)
+        .map(|item| json!(item.name))
+        .collect()
 }

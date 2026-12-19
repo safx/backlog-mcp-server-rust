@@ -25,39 +25,18 @@ impl std::str::FromStr for FileFormat {
     }
 }
 
-pub struct FormatDetector;
-
-impl FormatDetector {
-    pub fn detect_format(
-        downloaded_file: &DownloadedFile,
-        explicit_format: Option<FileFormat>,
-    ) -> Result<FileFormat, McpError> {
-        if let Some(format) = explicit_format {
-            Self::validate_format(downloaded_file, &format)?;
-            return Ok(format);
-        }
-
-        if downloaded_file.content_type.starts_with("image/") {
-            Ok(FileFormat::Image)
-        } else if Self::is_text_content(&downloaded_file.content_type)
-            || Self::is_likely_text(&downloaded_file.bytes)
-        {
-            Ok(FileFormat::Text)
-        } else {
-            Ok(FileFormat::Raw)
-        }
+impl FileFormat {
+    pub(crate) fn parse_optional(format: Option<&str>) -> Result<Option<Self>, McpError> {
+        format.map(str::parse).transpose()
     }
 
-    fn validate_format(
-        downloaded_file: &DownloadedFile,
-        format: &FileFormat,
-    ) -> Result<(), McpError> {
-        match format {
-            FileFormat::Image => {
-                Self::ensure_image_type(&downloaded_file.content_type, &downloaded_file.filename)
-            }
-            FileFormat::Text => Self::ensure_text_type(downloaded_file).map(|_| ()),
-            FileFormat::Raw => Ok(()),
+    fn detect_format(file: &DownloadedFile) -> Self {
+        if file.content_type.starts_with("image/") {
+            Self::Image
+        } else if Self::is_text_content(&file.content_type) || Self::is_likely_text(&file.bytes) {
+            Self::Text
+        } else {
+            Self::Raw
         }
     }
 
@@ -73,61 +52,13 @@ impl FormatDetector {
             )
     }
 
-    fn is_likely_text(bytes: &bytes::Bytes) -> bool {
-        if bytes.is_empty() {
-            return true;
-        }
-
-        let sample_size = bytes.len().min(512);
-        let sample = &bytes[..sample_size];
-
-        let mut text_chars = 0;
-        let mut total_chars = 0;
-
-        for &byte in sample {
-            total_chars += 1;
-            if byte.is_ascii_graphic()
-                || byte.is_ascii_whitespace()
-                || (byte > 127 && std::str::from_utf8(&[byte]).is_ok())
-            {
-                text_chars += 1;
-            }
-        }
-
-        if total_chars == 0 {
-            return true;
-        }
-
-        let text_ratio = text_chars as f64 / total_chars as f64;
-        text_ratio > 0.85
-    }
-
-    fn ensure_image_type(
-        content_type: &str,
-        filename_for_error_message: &str,
-    ) -> Result<(), McpError> {
-        if !content_type.starts_with("image/") {
-            return Err(McpError::invalid_request(
-                format!(
-                    "File '{filename_for_error_message}' is not an image. Reported content type: {content_type}"
-                ),
-                None,
-            ));
-        }
-        Ok(())
-    }
-
-    fn ensure_text_type(downloaded_file: &DownloadedFile) -> Result<String, McpError> {
-        match String::from_utf8(downloaded_file.bytes.to_vec()) {
-            Ok(text_content) => Ok(text_content),
-            Err(_) => Err(McpError::invalid_request(
-                format!(
-                    "File '{}' is not a valid UTF-8 text file.",
-                    downloaded_file.filename
-                ),
-                None,
-            )),
-        }
+    fn is_likely_text(bytes: &[u8]) -> bool {
+        let sample = &bytes[..bytes.len().min(512)];
+        let printable = sample
+            .iter()
+            .filter(|b| b.is_ascii_graphic() || b.is_ascii_whitespace())
+            .count();
+        sample.is_empty() || printable * 100 > sample.len() * 85
     }
 }
 
@@ -148,20 +79,34 @@ impl SerializableFile {
         file: DownloadedFile,
         explicit_format: Option<FileFormat>,
     ) -> Result<Self, McpError> {
-        let detected_format = FormatDetector::detect_format(&file, explicit_format)?;
-        let filename = file.filename.clone();
-        let content_type = file.content_type.clone();
-
-        let content = match detected_format {
+        let format = explicit_format.unwrap_or_else(|| FileFormat::detect_format(&file));
+        let DownloadedFile {
+            filename,
+            content_type,
+            bytes,
+        } = file;
+        let content = match format {
             FileFormat::Text => {
-                let text = FormatDetector::ensure_text_type(&file)?;
+                let text = String::from_utf8(bytes.into()).map_err(|_| {
+                    McpError::invalid_request(
+                        format!("File '{filename}' is not a valid UTF-8 text file."),
+                        None,
+                    )
+                })?;
                 SerializableFileContent::Text(text)
             }
             FileFormat::Image => {
-                FormatDetector::ensure_image_type(&file.content_type, &file.filename)?;
-                SerializableFileContent::Image(file.bytes)
+                if !content_type.starts_with("image/") {
+                    return Err(McpError::invalid_request(
+                        format!(
+                            "File '{filename}' is not an image. Reported content type: {content_type}"
+                        ),
+                        None,
+                    ));
+                }
+                SerializableFileContent::Image(bytes)
             }
-            FileFormat::Raw => SerializableFileContent::Raw(file.bytes),
+            FileFormat::Raw => SerializableFileContent::Raw(bytes),
         };
 
         Ok(Self {
@@ -207,5 +152,84 @@ impl TryFrom<SerializableFile> for ContentBlock {
                 "content": BASE64_STANDARD.encode(bytes),
             }))?),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{Value, json};
+
+    fn download(content_type: &str, bytes: &'static [u8]) -> DownloadedFile {
+        DownloadedFile {
+            filename: "sample".into(),
+            content_type: content_type.into(),
+            bytes: bytes.into(),
+        }
+    }
+
+    fn block(file: SerializableFile) -> Value {
+        serde_json::to_value(ContentBlock::try_from(file).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn automatic_format_respects_content_type_and_explicit_raw_overrides_it() {
+        let image = download("image/png", b"abc");
+        assert_eq!(
+            block(SerializableFile::auto(image).unwrap()),
+            json!({"type": "image", "data": "YWJj", "mimeType": "image/png"})
+        );
+        let text = download("application/json", "日本語".as_bytes());
+        assert_eq!(
+            block(SerializableFile::auto(text).unwrap()),
+            json!({"type": "text", "text": "日本語"})
+        );
+
+        let raw =
+            SerializableFile::new(download("image/png", b"abc"), Some(FileFormat::Raw)).unwrap();
+        let payload: Value = serde_json::from_str(block(raw)["text"].as_str().unwrap()).unwrap();
+        assert_eq!(
+            payload,
+            json!({"filename": "sample", "content_type": "image/png", "content": "YWJj"})
+        );
+    }
+
+    #[test]
+    fn unknown_types_require_more_than_85_percent_ascii_text() {
+        let auto = |bytes| {
+            SerializableFile::auto(download("application/octet-stream", bytes))
+                .unwrap()
+                .content
+        };
+        assert!(matches!(auto(b""), SerializableFileContent::Text(_)));
+        assert!(matches!(
+            auto(b"12345678901234567\0\0\0"),
+            SerializableFileContent::Raw(_)
+        ));
+        assert!(matches!(
+            auto(b"123456789012345678\0\0"),
+            SerializableFileContent::Text(_)
+        ));
+        assert!(matches!(
+            auto("日本語".as_bytes()),
+            SerializableFileContent::Raw(_)
+        ));
+    }
+
+    #[test]
+    fn invalid_text_and_image_data_report_the_filename() {
+        for format in [None, Some(FileFormat::Text)] {
+            let err = SerializableFile::new(download("text/plain", b"\xff"), format)
+                .err()
+                .unwrap();
+            assert_eq!(err.message, "File 'sample' is not a valid UTF-8 text file.");
+        }
+        let err = SerializableFile::image(download("text/plain", b"hello"))
+            .err()
+            .unwrap();
+        assert_eq!(
+            err.message,
+            "File 'sample' is not an image. Reported content type: text/plain"
+        );
     }
 }

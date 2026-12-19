@@ -5,19 +5,21 @@ use backlog_core::identifier::Identifier;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use tokio::sync::Mutex;
+#[cfg(feature = "document_writable")]
+use wiremock::matchers::body_string;
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
-    matchers::{body_string, method, path, query_param},
+    matchers::{method, path, query_param},
 };
 
 const ID: &str = "01939983409c79d5a06a49859789e38f";
 
-fn client(server: &MockServer) -> Arc<Mutex<BacklogApiClient>> {
-    Arc::new(Mutex::new(
+fn client(server: &MockServer) -> Mutex<BacklogApiClient> {
+    Mutex::new(
         BacklogApiClient::new(&server.uri())
             .unwrap()
             .with_api_key("dummy"),
-    ))
+    )
 }
 
 fn access(keys: Option<Vec<&str>>) -> AccessControl {
@@ -83,7 +85,7 @@ fn content_request(
 async fn content_get_pages_lines() {
     let server = content_server("# Title\nline two\n## Section\nline four\n", "TEST").await;
     let page = bridge::get_document_content_bridge(
-        client(&server),
+        &client(&server),
         content_request(Some(2), Some(2), None),
         &access(Some(vec!["TEST"])),
     )
@@ -106,7 +108,7 @@ async fn content_get_pages_lines() {
 async fn content_get_searches_and_normalizes_crlf() {
     let server = content_server("# Title\r\nline two\r\n## Section\r\n", "TEST").await;
     let page = bridge::get_document_content_bridge(
-        client(&server),
+        &client(&server),
         content_request(None, None, Some("^#{1,6} ")),
         &access(Some(vec!["TEST"])),
     )
@@ -126,7 +128,7 @@ async fn content_get_clamps_bounds() {
     {
         let server = content_server("a\nb\nc\n", "TEST").await;
         let page = bridge::get_document_content_bridge(
-            client(&server),
+            &client(&server),
             content_request(start, limit, None),
             &access(Some(vec!["TEST"])),
         )
@@ -150,7 +152,8 @@ async fn content_get_rejects_bad_input_before_fetching() {
             ..content_request(None, None, None)
         },
     ] {
-        let result = bridge::get_document_content_bridge(client(&server), req, &access(None)).await;
+        let result =
+            bridge::get_document_content_bridge(&client(&server), req, &access(None)).await;
         assert!(matches!(result, Err(crate::error::Error::Parameter(_))));
     }
     assert!(server.received_requests().await.unwrap().is_empty());
@@ -160,7 +163,7 @@ async fn content_get_rejects_bad_input_before_fetching() {
 async fn content_get_checks_project_access() {
     let server = content_server("a\n", "OTHER").await;
     let result = bridge::get_document_content_bridge(
-        client(&server),
+        &client(&server),
         content_request(None, None, None),
         &access(Some(vec!["TEST"])),
     )
@@ -200,7 +203,7 @@ async fn content_edit_patches_full_body_with_replacement() {
         .mount(&server)
         .await;
     let edited = bridge::edit_document_content_bridge(
-        client(&server),
+        &client(&server),
         edit_request("b", "c", None),
         &access(Some(vec!["TEST"])),
     )
@@ -224,7 +227,7 @@ async fn content_edit_replace_all_and_no_change_passthrough() {
         .mount(&server)
         .await;
     let edited = bridge::edit_document_content_bridge(
-        client(&server),
+        &client(&server),
         edit_request("x", "y", Some(true)),
         &access(Some(vec!["TEST"])),
     )
@@ -246,7 +249,7 @@ async fn content_edit_rejects_ambiguous_missing_or_identical_anchor_without_writ
             .mount(&server)
             .await;
         let result = bridge::edit_document_content_bridge(
-            client(&server),
+            &client(&server),
             edit_request(old, new, None),
             &access(Some(vec!["TEST"])),
         )
@@ -270,7 +273,7 @@ async fn content_edit_propagates_conflict() {
         .mount(&server)
         .await;
     let result = bridge::edit_document_content_bridge(
-        client(&server),
+        &client(&server),
         edit_request("b", "c", None),
         &access(Some(vec!["TEST"])),
     )
@@ -296,7 +299,7 @@ async fn list_without_restrictions_preserves_requested_scope() {
             .mount(&server)
             .await;
         bridge::list_documents_bridge(
-            client(&server),
+            &client(&server),
             serde_json::from_value(input.clone()).unwrap(),
             &access(None),
         )
@@ -345,7 +348,7 @@ async fn list_omitted_projects_are_scoped_to_allowed_keys() {
     let access = access(Some(vec!["TEST", "TEST", "SECOND", "TEST"]));
     for _ in 0..2 {
         let result = bridge::list_documents_bridge(
-            client(&server),
+            &client(&server),
             serde_json::from_value(json!({})).unwrap(),
             &access,
         )
@@ -475,7 +478,7 @@ async fn list_explicit_allowed_project_is_checked_before_query() {
         .mount(&server)
         .await;
     bridge::list_documents_bridge(
-        client(&server),
+        &client(&server),
         serde_json::from_value(json!({"project_ids":[1]})).unwrap(),
         &access(Some(vec!["TEST"])),
     )
@@ -494,7 +497,7 @@ async fn list_rejects_mixed_projects_without_querying_documents() {
         .mount(&server)
         .await;
     let result = bridge::list_documents_bridge(
-        client(&server),
+        &client(&server),
         serde_json::from_value(json!({"project_ids":[1,2]})).unwrap(),
         &access(Some(vec!["TEST"])),
     )
@@ -515,7 +518,7 @@ async fn list_never_falls_back_to_unrestricted_search() {
             .mount(&server)
             .await;
         let result = bridge::list_documents_bridge(
-            client(&server),
+            &client(&server),
             serde_json::from_value(json!({})).unwrap(),
             &access(Some(keys)),
         )
@@ -541,7 +544,7 @@ async fn list_rejects_unexpected_forbidden_documents_after_one_query() {
         .await;
     assert!(
         bridge::list_documents_bridge(
-            client(&server),
+            &client(&server),
             serde_json::from_value(json!({})).unwrap(),
             &access(Some(vec!["TEST"]))
         )
@@ -559,7 +562,7 @@ async fn invalid_list_and_count_inputs_are_invalid_params_without_http() {
         json!({"count":101}),
     ] {
         let err = bridge::list_documents_bridge(
-            client(&server),
+            &client(&server),
             serde_json::from_value(input).unwrap(),
             &access(Some(vec!["TEST"])),
         )
@@ -568,7 +571,7 @@ async fn invalid_list_and_count_inputs_are_invalid_params_without_http() {
         assert!(matches!(err, crate::error::Error::Parameter(_)));
     }
     let err = bridge::get_document_count_bridge(
-        client(&server),
+        &client(&server),
         GetDocumentCountRequest {
             project_id_or_key: " ".into(),
         },
@@ -594,7 +597,7 @@ async fn count_checks_key_and_numeric_id_before_calling_api() {
             .mount(&server)
             .await;
         let result = bridge::get_document_count_bridge(
-            client(&server),
+            &client(&server),
             GetDocumentCountRequest {
                 project_id_or_key: input.into(),
             },
@@ -631,11 +634,11 @@ async fn tags_skip_document_fetch_when_access_control_is_disabled() {
             tag_names: vec!["tag".into()],
         };
         if remove {
-            bridge::remove_document_tag_bridge(client(&server), req, &access(None))
+            bridge::remove_document_tag_bridge(&client(&server), req, &access(None))
                 .await
                 .unwrap();
         } else {
-            bridge::add_document_tag_bridge(client(&server), req, &access(None))
+            bridge::add_document_tag_bridge(&client(&server), req, &access(None))
                 .await
                 .unwrap();
         }
@@ -654,9 +657,9 @@ async fn tags_validate_input_before_getting_document() {
                 tag_names: names.iter().map(|v| (*v).into()).collect(),
             };
             let result = if remove {
-                bridge::remove_document_tag_bridge(client(&server), req, &access(None)).await
+                bridge::remove_document_tag_bridge(&client(&server), req, &access(None)).await
             } else {
-                bridge::add_document_tag_bridge(client(&server), req, &access(None))
+                bridge::add_document_tag_bridge(&client(&server), req, &access(None))
                     .await
                     .map(|_| ())
             };
@@ -697,13 +700,13 @@ async fn tags_require_successful_detail_and_access_check_before_mutation() {
             };
             let result = if remove {
                 bridge::remove_document_tag_bridge(
-                    client(&server),
+                    &client(&server),
                     req,
                     &access(Some(vec!["TEST"])),
                 )
                 .await
             } else {
-                bridge::add_document_tag_bridge(client(&server), req, &access(Some(vec!["TEST"])))
+                bridge::add_document_tag_bridge(&client(&server), req, &access(Some(vec!["TEST"])))
                     .await
                     .map(|_| ())
             };
@@ -729,7 +732,7 @@ async fn list_json(bodies: &[&str], keyword: Option<&str>) -> Value {
         .mount(&server)
         .await;
     let result = bridge::list_documents_bridge(
-        client(&server),
+        &client(&server),
         serde_json::from_value(json!({ "keyword": keyword })).unwrap(),
         &access(None),
     )
@@ -778,7 +781,7 @@ async fn list_without_keyword_omits_body_and_matches() {
 async fn details_get_omits_prosemirror_json() {
     let server = content_server("# Title\nbody", "TEST").await;
     let detail = bridge::get_document_details(
-        client(&server),
+        &client(&server),
         GetDocumentDetailsRequest {
             document_id: ID.into(),
         },
@@ -815,7 +818,7 @@ async fn comment_list_omits_prosemirror_content() {
         .mount(&server)
         .await;
     let comments = bridge::get_document_comments_bridge(
-        client(&server),
+        &client(&server),
         GetDocumentCommentsRequest {
             document_id: ID.into(),
         },
@@ -865,7 +868,7 @@ async fn add_and_update_return_slim_write_result() {
         json!({"document_id": ID, "title": "Doc", "updated": "2024-01-02T00:00:00+00:00"});
 
     let added = bridge::add_document_bridge(
-        client(&server),
+        &client(&server),
         AddDocumentRequest {
             project_id: 1,
             title: Some("Doc".into()),
@@ -881,7 +884,7 @@ async fn add_and_update_return_slim_write_result() {
     assert_eq!(serde_json::to_value(added).unwrap(), expected);
 
     let updated = bridge::update_document_bridge(
-        client(&server),
+        &client(&server),
         UpdateDocumentRequest {
             document_id: ID.into(),
             title: Some("Doc".into()),
@@ -923,7 +926,7 @@ async fn attachment_add_returns_image_markdown_under_the_document_project() {
     std::fs::write(&file, b"png").unwrap();
 
     let added = bridge::add_document_attachment_bridge(
-        client(&server),
+        &client(&server),
         AddDocumentAttachmentRequest {
             document_id: format!(" {ID} "),
             file_path: file.to_string_lossy().into_owned(),
@@ -965,7 +968,7 @@ async fn attachment_add_uploads_only_after_detail_and_access_check_succeed() {
         let file = tempfile::NamedTempFile::new().unwrap();
 
         let result = bridge::add_document_attachment_bridge(
-            client(&server),
+            &client(&server),
             AddDocumentAttachmentRequest {
                 document_id: ID.into(),
                 file_path: file.path().to_string_lossy().into_owned(),
@@ -1013,7 +1016,7 @@ async fn attachment_add_rejects_unusable_input_before_any_request() {
     ];
     for (document_id, file_path, upload_dirs) in cases {
         let result = bridge::add_document_attachment_bridge(
-            client(&server),
+            &client(&server),
             AddDocumentAttachmentRequest {
                 document_id: document_id.into(),
                 file_path: file_path.clone(),

@@ -34,7 +34,6 @@ schemars = { workspace = true, features = ["derive"] } # For JsonSchema derive
 regex = { workspace = true }
 strsim = "0.11.1"
 base64 = { workspace = true }
-dashmap = "6.1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 
 [dev-dependencies]

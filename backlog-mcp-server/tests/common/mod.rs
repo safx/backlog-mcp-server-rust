@@ -13,6 +13,7 @@ pub async fn exchange(server: &MockServer, prefix: &str, requests: Vec<Value>) -
         .env("BACKLOG_API_KEY", "dummy")
         .env("BACKLOG_PREFIX", prefix)
         .env_remove("BACKLOG_PROJECTS")
+        .env_remove("BACKLOG_UPLOAD_DIRS")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

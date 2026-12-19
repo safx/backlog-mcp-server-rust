@@ -61,15 +61,15 @@ impl From<Issue> for IssueResponse {
         // Transform custom fields array to map
         let custom_fields = issue
             .custom_fields
-            .iter()
+            .into_iter()
             .map(|cf| {
                 let field_info = CustomFieldInfo {
                     id: cf.id.value(),
                     field_type_id: cf.field_type_id.to_string(),
-                    value: cf.value.clone(),
-                    other_value: cf.other_value.clone(),
+                    value: cf.value,
+                    other_value: cf.other_value,
                 };
-                (cf.name.clone(), field_info)
+                (cf.name, field_info)
             })
             .collect();
 

@@ -2,7 +2,7 @@ use crate::issue::response_transformer::*;
 use backlog_core::identifier::{
     CustomFieldId, IssueId, IssueTypeId, PriorityId, ProjectId, StatusId, UserId,
 };
-use backlog_core::{IssueKey, Language, ProjectKey, Role, User};
+use backlog_core::{IssueKey, Language, Role, User};
 use backlog_issue::models::{CustomField, CustomFieldTypeId, Issue};
 use backlog_project::{IssueType, Priority, Status};
 use serde_json::json;

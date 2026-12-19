@@ -1,28 +1,34 @@
-use mcp_backlog_server::Server;
+use std::process::Command;
 
-#[test]
-fn test_server_creation() {
-    // Just test that the server can be created
-    unsafe {
-        std::env::set_var("BACKLOG_BASE_URL", "https://test.backlog.jp");
-        std::env::set_var("BACKLOG_API_KEY", "test_key");
-    }
-
-    let server = Server::new();
-    assert!(server.is_ok(), "Server creation should succeed");
+fn tool_count() -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_test_tool_count"));
+    command
+        .env_remove("BACKLOG_PROJECTS")
+        .env_remove("BACKLOG_UPLOAD_DIRS")
+        .env_remove("BACKLOG_PREFIX");
+    command
 }
 
 #[test]
-fn test_tool_router_exists() {
-    unsafe {
-        std::env::set_var("BACKLOG_BASE_URL", "https://test.backlog.jp");
-        std::env::set_var("BACKLOG_API_KEY", "test_key");
-    }
+fn default_router_uses_the_backlog_prefix() {
+    let output = tool_count().output().unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let names: Vec<_> = stdout
+        .lines()
+        .filter_map(|line| line.strip_prefix("  - "))
+        .collect();
+    assert!(names.contains(&"backlog_issue_details_get"));
+    assert!(names.iter().all(|name| name.starts_with("backlog_")));
+    assert!(stdout.starts_with(&format!("Total tools registered: {}\n", names.len())));
+}
 
-    let server = Server::new().expect("Failed to create server");
-
-    // Just verify the tool_router field exists and is accessible
-    let _ = &server.tool_router;
-
-    // If we get here without panic, the test passes
+#[test]
+fn invalid_project_configuration_prevents_startup() {
+    let output = tool_count()
+        .env("BACKLOG_PROJECTS", "PUBLIC,invalid-key")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("invalid-key"));
 }

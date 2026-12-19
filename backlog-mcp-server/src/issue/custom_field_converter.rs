@@ -2,9 +2,9 @@ use crate::error::{Error, Result};
 use backlog_api_client::client::BacklogApiClient;
 use backlog_core::{
     ProjectIdOrKey,
-    identifier::{CustomFieldId, CustomFieldItemId, Identifier},
+    identifier::{CustomFieldId, CustomFieldItemId},
 };
-use backlog_domain_models::CustomFieldType;
+use backlog_domain_models::{CustomFieldSettings, CustomFieldType, ListSettings};
 use backlog_issue::models::CustomFieldInput;
 use backlog_project::GetCustomFieldListParams;
 use serde_json::Value;
@@ -19,214 +19,118 @@ pub async fn resolve_custom_fields(
     let params = GetCustomFieldListParams::new(project_id_or_key.clone());
     let custom_fields = client.project().get_custom_field_list(params).await?;
 
-    let fields_by_name_map: HashMap<String, CustomFieldType> = custom_fields
-        .into_iter()
-        .map(|field| (field.name.clone(), field))
+    let definitions: HashMap<_, _> = custom_fields
+        .iter()
+        .map(|field| (field.name.as_str(), field))
         .collect();
 
-    let mut result = HashMap::new();
-    for (field_name, value) in fields_by_name {
-        match fields_by_name_map.get(&field_name) {
-            Some(field_def) => {
-                let input = convert_value_to_input(field_def, &value, &field_name)?;
-                result.insert(field_def.id, input);
-            }
-            None => {
-                return Err(Error::Server(format!(
-                    "Custom field '{field_name}' not found in project"
-                )));
-            }
-        }
+    let mut result = HashMap::with_capacity(fields_by_name.len());
+    for (name, value) in fields_by_name {
+        let field = definitions
+            .get(name.as_str())
+            .ok_or_else(|| Error::Server(format!("Custom field '{name}' not found in project")))?;
+        result.insert(field.id, convert_value_to_input(field, value)?);
     }
-
     Ok(result)
 }
 
-fn convert_value_to_input(
-    field: &CustomFieldType,
-    value: &Value,
-    field_name: &str,
-) -> Result<CustomFieldInput> {
-    use backlog_domain_models::CustomFieldSettings;
+fn option_id(settings: &ListSettings, field_name: &str, name: &str) -> Result<CustomFieldItemId> {
+    settings.items.iter()
+        .find(|item| item.name == name)
+        .map(|item| item.id)
+        .ok_or_else(|| {
+            let options = settings.items.iter()
+                .map(|item| format!("'{}'", item.name))
+                .collect::<Vec<_>>()
+                .join(", ");
+            Error::Server(format!(
+                "Custom field '{field_name}': option '{name}' not found. Available options: {options}"
+            ))
+        })
+}
+
+fn convert_value_to_input(field: &CustomFieldType, value: Value) -> Result<CustomFieldInput> {
+    let field_name = &field.name;
+    let string_value = |value| match value {
+        Value::String(text) => Ok(text),
+        _ => Err(Error::Server(format!(
+            "Custom field '{field_name}' expects a string value"
+        ))),
+    };
 
     match &field.settings {
-        CustomFieldSettings::Text => match value {
-            Value::String(s) => Ok(CustomFieldInput::Text(s.clone())),
-            _ => Err(Error::Server(format!(
-                "Custom field '{field_name}' expects a string value"
-            ))),
-        },
-        CustomFieldSettings::TextArea => match value {
-            Value::String(s) => Ok(CustomFieldInput::TextArea(s.clone())),
-            _ => Err(Error::Server(format!(
-                "Custom field '{field_name}' expects a string value"
-            ))),
-        },
-        CustomFieldSettings::Numeric(_) => match value {
-            Value::Number(n) => {
-                let float_value = n.as_f64().ok_or_else(|| {
-                    Error::Server(format!(
-                        "Custom field '{field_name}' expects a numeric value"
-                    ))
-                })?;
-                Ok(CustomFieldInput::Numeric(float_value))
-            }
-            _ => Err(Error::Server(format!(
-                "Custom field '{field_name}' expects a numeric value"
-            ))),
-        },
-        CustomFieldSettings::Date(_) => match value {
-            Value::String(s) => {
-                let date = backlog_core::Date::from_str(s).map_err(|_| {
-                    Error::Server(format!(
-                        "Custom field '{field_name}' expects date in yyyy-MM-dd format"
-                    ))
-                })?;
-                Ok(CustomFieldInput::Date(date.into()))
-            }
-            _ => Err(Error::Server(format!(
-                "Custom field '{field_name}' expects a date string in yyyy-MM-dd format"
-            ))),
-        },
+        CustomFieldSettings::Text => Ok(CustomFieldInput::Text(string_value(value)?)),
+        CustomFieldSettings::TextArea => Ok(CustomFieldInput::TextArea(string_value(value)?)),
+        CustomFieldSettings::Numeric(_) => value
+            .as_f64()
+            .map(CustomFieldInput::Numeric)
+            .ok_or_else(|| {
+                Error::Server(format!(
+                    "Custom field '{field_name}' expects a numeric value"
+                ))
+            }),
+        CustomFieldSettings::Date(_) => {
+            let text = value.as_str().ok_or_else(|| {
+                Error::Server(format!(
+                    "Custom field '{field_name}' expects a date string in yyyy-MM-dd format"
+                ))
+            })?;
+            let date = backlog_core::Date::from_str(text).map_err(|_| {
+                Error::Server(format!(
+                    "Custom field '{field_name}' expects date in yyyy-MM-dd format"
+                ))
+            })?;
+            Ok(CustomFieldInput::Date(date.into()))
+        }
         CustomFieldSettings::SingleList(settings) => {
-            let (item_name, other_value) = parse_single_list_value(value, field_name)?;
-
-            let item = settings
-                .items
-                .iter()
-                .find(|i| i.name == item_name)
-                .ok_or_else(|| {
-                    Error::Server(format!(
-                        "Custom field '{}': option '{}' not found. Available options: {}",
-                        field_name,
-                        item_name,
-                        settings
-                            .items
-                            .iter()
-                            .map(|i| format!("'{}'", i.name))
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    ))
-                })?;
-
+            let (name, other_value) = parse_single_list_value(&value, field_name)?;
             Ok(CustomFieldInput::SingleList {
-                id: CustomFieldItemId::new(item.id.value()),
+                id: option_id(settings, field_name, name)?,
                 other_value,
             })
         }
         CustomFieldSettings::MultipleList(settings) => {
-            let (item_names, other_value) = parse_multiple_list_value(value, field_name)?;
-
-            let mut ids = Vec::new();
-            for name in item_names {
-                let item = settings
-                    .items
-                    .iter()
-                    .find(|i| i.name == name)
-                    .ok_or_else(|| {
-                        Error::Server(format!(
-                            "Custom field '{}': option '{}' not found. Available options: {}",
-                            field_name,
-                            name,
-                            settings
-                                .items
-                                .iter()
-                                .map(|i| format!("'{}'", i.name))
-                                .collect::<Vec<_>>()
-                                .join(", ")
-                        ))
-                    })?;
-                ids.push(CustomFieldItemId::new(item.id.value()));
-            }
-
+            let (names, other_value) = parse_multiple_list_value(&value, field_name)?;
+            let ids = names
+                .into_iter()
+                .map(|name| option_id(settings, field_name, name))
+                .collect::<Result<_>>()?;
             Ok(CustomFieldInput::MultipleList { ids, other_value })
         }
-        CustomFieldSettings::Checkbox(settings) => match value {
-            Value::Array(arr) => {
-                let mut ids = Vec::new();
-                for v in arr {
-                    match v {
-                        Value::String(name) => {
-                            let item = settings
-                                .items
-                                .iter()
-                                .find(|i| i.name == *name)
-                                .ok_or_else(|| {
-                                    Error::Server(format!(
-                                        "Custom field '{}': option '{}' not found. Available options: {}",
-                                        field_name,
-                                        name,
-                                        settings
-                                            .items
-                                            .iter()
-                                            .map(|i| format!("'{}'", i.name))
-                                            .collect::<Vec<_>>()
-                                            .join(", ")
-                                    ))
-                                })?;
-                            ids.push(CustomFieldItemId::new(item.id.value()));
-                        }
-                        _ => {
-                            return Err(Error::Server(format!(
-                                "Custom field '{field_name}' expects an array of strings"
-                            )));
-                        }
-                    }
-                }
-                Ok(CustomFieldInput::CheckBox(ids))
+        CustomFieldSettings::Checkbox(settings) => {
+            let invalid = || {
+                Error::Server(format!(
+                    "Custom field '{field_name}' expects an array of strings"
+                ))
+            };
+            let items = value.as_array().ok_or_else(invalid)?;
+            let mut ids = Vec::with_capacity(items.len());
+            for item in items {
+                let name = item.as_str().ok_or_else(invalid)?;
+                ids.push(option_id(settings, field_name, name)?);
             }
-            _ => Err(Error::Server(format!(
-                "Custom field '{field_name}' expects an array of strings"
-            ))),
-        },
-        CustomFieldSettings::Radio(settings) => {
-            match value {
-                Value::String(name) => {
-                    let item = settings.items.iter().find(|i| i.name == *name).ok_or_else(
-                        || {
-                            Error::Server(format!(
-                                "Custom field '{}': option '{}' not found. Available options: {}",
-                                field_name,
-                                name,
-                                settings
-                                    .items
-                                    .iter()
-                                    .map(|i| format!("'{}'", i.name))
-                                    .collect::<Vec<_>>()
-                                    .join(", ")
-                            ))
-                        },
-                    )?;
-                    Ok(CustomFieldInput::Radio {
-                        id: CustomFieldItemId::new(item.id.value()),
-                        other_value: None,
-                    })
-                }
-                _ => Err(Error::Server(format!(
-                    "Custom field '{field_name}' expects a string value"
-                ))),
-            }
+            Ok(CustomFieldInput::CheckBox(ids))
         }
+        CustomFieldSettings::Radio(settings) => Ok(CustomFieldInput::Radio {
+            id: option_id(settings, field_name, &string_value(value)?)?,
+            other_value: None,
+        }),
     }
 }
 
-fn parse_single_list_value(value: &Value, field_name: &str) -> Result<(String, Option<String>)> {
+fn parse_single_list_value<'a>(
+    value: &'a Value,
+    field_name: &str,
+) -> Result<(&'a str, Option<String>)> {
     match value {
-        Value::String(s) => Ok((s.clone(), None)),
+        Value::String(s) => Ok((s, None)),
         Value::Object(obj) => {
-            let name = obj
-                .get("name")
-                .and_then(|v| v.as_str())
-                .ok_or_else(|| {
-                    Error::Server(format!(
-                        "Custom field '{field_name}' object must have a 'name' field"
-                    ))
-                })?
-                .to_string();
-            let other = obj
-                .get("other")
-                .and_then(|v| v.as_str())
-                .map(|s| s.to_string());
+            let name = obj.get("name").and_then(Value::as_str).ok_or_else(|| {
+                Error::Server(format!(
+                    "Custom field '{field_name}' object must have a 'name' field"
+                ))
+            })?;
+            let other = obj.get("other").and_then(Value::as_str).map(str::to_owned);
             Ok((name, other))
         }
         _ => Err(Error::Server(format!(
@@ -235,49 +139,38 @@ fn parse_single_list_value(value: &Value, field_name: &str) -> Result<(String, O
     }
 }
 
-fn parse_multiple_list_value(
-    value: &Value,
+fn parse_multiple_list_value<'a>(
+    value: &'a Value,
     field_name: &str,
-) -> Result<(Vec<String>, Option<String>)> {
-    match value {
-        Value::Array(arr) => {
-            let names: Vec<String> = arr
-                .iter()
-                .map(|v| match v {
-                    Value::String(s) => Ok(s.clone()),
-                    _ => Err(Error::Server(format!(
-                        "Custom field '{field_name}' array must contain strings"
-                    ))),
-                })
-                .collect::<Result<Vec<_>>>()?;
-            Ok((names, None))
-        }
+) -> Result<(Vec<&'a str>, Option<String>)> {
+    let (items, other, label) = match value {
+        Value::Array(items) => (items, None, "array"),
         Value::Object(obj) => {
-            // Object format: { items: ["name1", "name2"], other: "other value" }
-            let items = obj.get("items").and_then(|v| v.as_array()).ok_or_else(|| {
+            let items = obj.get("items").and_then(Value::as_array).ok_or_else(|| {
                 Error::Server(format!(
                     "Custom field '{field_name}' object must have an 'items' array"
                 ))
             })?;
-            let names: Vec<String> = items
-                .iter()
-                .map(|v| match v {
-                    Value::String(s) => Ok(s.clone()),
-                    _ => Err(Error::Server(format!(
-                        "Custom field '{field_name}' items array must contain strings"
-                    ))),
-                })
-                .collect::<Result<Vec<_>>>()?;
-            let other = obj
-                .get("other")
-                .and_then(|v| v.as_str())
-                .map(|s| s.to_string());
-            Ok((names, other))
+            let other = obj.get("other").and_then(Value::as_str).map(str::to_owned);
+            (items, other, "items array")
         }
-        _ => Err(Error::Server(format!(
-            "Custom field '{field_name}' expects an array or object with 'items' array"
-        ))),
-    }
+        _ => {
+            return Err(Error::Server(format!(
+                "Custom field '{field_name}' expects an array or object with 'items' array"
+            )));
+        }
+    };
+    let names = items
+        .iter()
+        .map(|v| {
+            v.as_str().ok_or_else(|| {
+                Error::Server(format!(
+                    "Custom field '{field_name}' {label} must contain strings"
+                ))
+            })
+        })
+        .collect::<Result<_>>()?;
+    Ok((names, other))
 }
 
 #[cfg(test)]
@@ -315,5 +208,41 @@ mod tests {
         let (names, other) = parse_multiple_list_value(&value, "Tags").unwrap();
         assert_eq!(names, vec!["Backend", "Frontend"]);
         assert_eq!(other, Some("Custom tag".to_string()));
+    }
+
+    #[test]
+    fn option_errors_identify_the_field_and_available_values() {
+        for (type_id, value) in [
+            (5, json!("C")),
+            (6, json!(["C"])),
+            (7, json!(["C"])),
+            (8, json!("C")),
+        ] {
+            let field: CustomFieldType = serde_json::from_value(json!({
+                "id": 42, "projectId": 1, "name": "Choice", "typeId": type_id,
+                "description": "", "required": false, "displayOrder": 0,
+                "items": [{"id": 1, "name": "B", "displayOrder": 1}, {"id": 2, "name": "A", "displayOrder": 2}]
+            })).unwrap();
+            let error = convert_value_to_input(&field, value).unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                "Server error: Custom field 'Choice': option 'C' not found. Available options: 'B', 'A'"
+            );
+        }
+    }
+
+    #[test]
+    fn multiple_list_keeps_distinct_validation_errors_for_arrays_and_objects() {
+        for (value, reason) in [
+            (json!(["A", null]), "array must contain strings"),
+            (json!({"items": [null]}), "items array must contain strings"),
+            (json!({"items": "A"}), "object must have an 'items' array"),
+        ] {
+            let error = parse_multiple_list_value(&value, "Tags").unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                format!("Server error: Custom field 'Tags' {reason}")
+            );
+        }
     }
 }

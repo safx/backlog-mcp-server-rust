@@ -17,11 +17,11 @@ use backlog_api_client::{
     PullRequestAttachment, PullRequestAttachmentId, PullRequestComment, PullRequestNumber,
     Repository, RepositoryIdOrName,
 };
-use std::{str::FromStr, sync::Arc};
+use std::str::FromStr;
 use tokio::sync::Mutex;
 
 pub(crate) async fn get_repository_list(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: GetRepositoryListRequest,
     access_control: &AccessControl,
 ) -> Result<Vec<Repository>> {
@@ -39,7 +39,7 @@ pub(crate) async fn get_repository_list(
 }
 
 pub(crate) async fn get_repository(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: GetRepositoryDetailsRequest,
     access_control: &AccessControl,
 ) -> Result<Repository> {
@@ -58,7 +58,7 @@ pub(crate) async fn get_repository(
 }
 
 pub(crate) async fn get_pull_request_list(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: ListPullRequestsRequest,
     access_control: &AccessControl,
 ) -> Result<Vec<PullRequest>> {
@@ -77,7 +77,7 @@ pub(crate) async fn get_pull_request_list(
 }
 
 pub(crate) async fn get_pull_request(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: GetPullRequestDetailsRequest,
     access_control: &AccessControl,
 ) -> Result<PullRequest> {
@@ -97,7 +97,7 @@ pub(crate) async fn get_pull_request(
 }
 
 pub(crate) async fn get_pull_request_attachment_list_tool(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: GetPullRequestAttachmentListRequest,
     access_control: &AccessControl,
 ) -> Result<Vec<PullRequestAttachment>> {
@@ -120,7 +120,7 @@ pub(crate) async fn get_pull_request_attachment_list_tool(
 }
 
 pub(crate) async fn download_pr_attachment_bridge(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: DownloadPullRequestAttachmentRequest,
     access_control: &AccessControl,
 ) -> Result<DownloadedFile> {
@@ -150,7 +150,7 @@ pub(crate) async fn download_pr_attachment_bridge(
 }
 
 pub(crate) async fn get_pull_request_comment_list_tool(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: GetPullRequestCommentListRequest,
     access_control: &AccessControl,
 ) -> Result<Vec<PullRequestComment>> {
@@ -171,7 +171,7 @@ pub(crate) async fn get_pull_request_comment_list_tool(
 
 #[cfg(feature = "git_writable")]
 pub(crate) async fn add_pull_request_comment_bridge(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: AddPullRequestCommentRequest,
     access_control: &AccessControl,
 ) -> Result<PullRequestComment> {

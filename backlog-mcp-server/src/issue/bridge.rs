@@ -23,13 +23,12 @@ use backlog_api_client::{
     ProjectIdOrKey, backlog_issue, backlog_project,
 };
 #[cfg(feature = "issue_writable")]
-use backlog_core::identifier::{IssueTypeId, PriorityId, ProjectId};
+use backlog_core::identifier::{IssueTypeId, PriorityId};
 use std::str::FromStr;
-use std::sync::Arc;
 use tokio::sync::Mutex;
 
 pub(crate) async fn get_issue_details(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: GetIssueDetailsRequest,
     access_control: &AccessControl,
 ) -> Result<Issue> {
@@ -44,7 +43,7 @@ pub(crate) async fn get_issue_details(
 }
 
 pub(crate) async fn get_version_milestone_list(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: GetVersionMilestoneListRequest,
     access_control: &AccessControl,
 ) -> Result<Vec<Milestone>> {
@@ -62,7 +61,7 @@ pub(crate) async fn get_version_milestone_list(
 }
 
 pub(crate) async fn get_issues_by_milestone_name(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: GetIssuesByMilestoneNameRequest,
     access_control: &AccessControl,
 ) -> Result<Vec<Issue>> {
@@ -114,8 +113,8 @@ fn find_milestone_by_name(
 
 #[cfg(feature = "issue_writable")]
 pub(crate) async fn update_issue_impl(
-    client: Arc<Mutex<BacklogApiClient>>,
-    req: UpdateIssueRequest,
+    client: &Mutex<BacklogApiClient>,
+    mut req: UpdateIssueRequest,
     access_control: &AccessControl,
 ) -> Result<Issue> {
     if req.summary.is_none() && req.description.is_none() && req.custom_fields.is_none() {
@@ -127,9 +126,10 @@ pub(crate) async fn update_issue_impl(
     let parsed_issue_id_or_key = IssueIdOrKey::from_str(req.issue_id_or_key.trim())?;
     let issue = fetch_checked_issue(&client_guard, &parsed_issue_id_or_key, access_control).await?;
 
-    let mut update_params = UpdateIssueParams::try_from(req.clone())?;
+    let custom_fields = req.custom_fields.take();
+    let mut update_params = UpdateIssueParams::try_from(req)?;
 
-    if let Some(custom_fields_by_name) = req.custom_fields {
+    if let Some(custom_fields_by_name) = custom_fields {
         let project_id_or_key = ProjectIdOrKey::from(issue.project_id);
         let custom_fields = crate::issue::custom_field_converter::resolve_custom_fields(
             &client_guard,
@@ -146,16 +146,18 @@ pub(crate) async fn update_issue_impl(
 }
 
 pub(crate) async fn get_issue_comments_impl(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: GetIssueCommentsRequest,
     access_control: &AccessControl,
 ) -> Result<Vec<Comment>> {
-    let comment_params = GetCommentListParams::try_from(req.clone())?;
-
+    let comment_params = GetCommentListParams::try_from(req)?;
     let client_guard = client.lock().await;
-
-    let parsed_issue_id_or_key = IssueIdOrKey::from_str(req.issue_id_or_key.trim())?;
-    fetch_checked_issue(&client_guard, &parsed_issue_id_or_key, access_control).await?;
+    fetch_checked_issue(
+        &client_guard,
+        &comment_params.issue_id_or_key,
+        access_control,
+    )
+    .await?;
 
     let comments = client_guard
         .issue()
@@ -165,7 +167,7 @@ pub(crate) async fn get_issue_comments_impl(
 }
 
 pub(crate) async fn get_attachment_list_impl(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: GetAttachmentListRequest,
     access_control: &AccessControl,
 ) -> Result<Vec<Attachment>> {
@@ -177,14 +179,14 @@ pub(crate) async fn get_attachment_list_impl(
     let attachments = client_guard
         .issue()
         .get_attachment_list(backlog_issue::GetAttachmentListParams::new(
-            parsed_issue_id_or_key.clone(),
+            parsed_issue_id_or_key,
         ))
         .await?;
     Ok(attachments)
 }
 
 pub(crate) async fn download_issue_attachment_file(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: DownloadAttachmentRequest,
     access_control: &AccessControl,
 ) -> Result<DownloadedFile> {
@@ -202,16 +204,18 @@ pub(crate) async fn download_issue_attachment_file(
 
 #[cfg(feature = "issue_writable")]
 pub(crate) async fn add_comment_impl(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: AddCommentRequest,
     access_control: &AccessControl,
 ) -> Result<Comment> {
-    let add_comment_params = AddCommentParams::try_from(req.clone())?;
-
+    let add_comment_params = AddCommentParams::try_from(req)?;
     let client_guard = client.lock().await;
-
-    let parsed_issue_id_or_key = IssueIdOrKey::from_str(req.issue_id_or_key.trim())?;
-    fetch_checked_issue(&client_guard, &parsed_issue_id_or_key, access_control).await?;
+    fetch_checked_issue(
+        &client_guard,
+        &add_comment_params.issue_id_or_key,
+        access_control,
+    )
+    .await?;
 
     let comment = client_guard.issue().add_comment(add_comment_params).await?;
     Ok(comment)
@@ -219,7 +223,7 @@ pub(crate) async fn add_comment_impl(
 
 #[cfg(feature = "issue_writable")]
 pub(crate) async fn update_comment_impl(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: UpdateCommentRequest,
     access_control: &AccessControl,
 ) -> Result<Comment> {
@@ -243,7 +247,7 @@ pub(crate) async fn update_comment_impl(
 }
 
 pub(crate) async fn get_issue_shared_files_impl(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: GetIssueSharedFilesRequest,
     access_control: &AccessControl,
 ) -> Result<Vec<IssueSharedFile>> {
@@ -290,7 +294,7 @@ fn parse_issue_id_or_key(value: &str) -> Result<IssueIdOrKey> {
 }
 
 pub(crate) async fn get_related_issues_impl(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: GetRelatedIssuesRequest,
     access_control: &AccessControl,
 ) -> Result<RelatedIssueListResponse> {
@@ -328,7 +332,7 @@ pub(crate) async fn get_related_issues_impl(
 
 #[cfg(feature = "issue_writable")]
 pub(crate) async fn add_related_issue_impl(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: AddRelatedIssueRequest,
     access_control: &AccessControl,
 ) -> Result<backlog_issue::RelatedIssue> {
@@ -357,7 +361,7 @@ pub(crate) async fn add_related_issue_impl(
 
 #[cfg(feature = "issue_writable")]
 pub(crate) async fn remove_related_issue_impl(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: RemoveRelatedIssueRequest,
     access_control: &AccessControl,
 ) -> Result<backlog_issue::RelatedIssue> {
@@ -387,7 +391,7 @@ pub(crate) async fn remove_related_issue_impl(
 
 #[cfg(feature = "issue_writable")]
 pub(crate) async fn add_issue_impl(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: AddIssueRequest,
     access_control: &AccessControl,
 ) -> Result<Issue> {

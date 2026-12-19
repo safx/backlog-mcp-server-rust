@@ -1,6 +1,5 @@
 use std::collections::HashSet;
 use std::str::FromStr;
-use std::sync::Arc;
 
 use tokio::sync::Mutex;
 
@@ -282,7 +281,7 @@ async fn fetch_document(
 }
 
 pub(crate) async fn get_document_content_bridge(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: GetDocumentContentRequest,
     access_control: &AccessControl,
 ) -> Result<DocumentContentPage> {
@@ -318,7 +317,7 @@ pub(crate) async fn get_document_content_bridge(
 /// made elsewhere between the GET and the PATCH can still be overwritten.
 #[cfg(feature = "document_writable")]
 pub(crate) async fn edit_document_content_bridge(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: EditDocumentContentRequest,
     access_control: &AccessControl,
 ) -> Result<ContentEditResult> {
@@ -344,7 +343,7 @@ pub(crate) async fn edit_document_content_bridge(
 }
 
 pub(crate) async fn list_documents_bridge(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: ListDocumentsRequest,
     access_control: &AccessControl,
 ) -> Result<Vec<DocumentSummary>> {
@@ -392,7 +391,7 @@ pub(crate) async fn list_documents_bridge(
 }
 
 pub(crate) async fn get_document_count_bridge(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: GetDocumentCountRequest,
     access_control: &AccessControl,
 ) -> Result<GetDocumentCountResponse> {
@@ -428,7 +427,7 @@ async fn check_document_access(
 
 #[cfg(feature = "document_writable")]
 pub(crate) async fn add_document_tag_bridge(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: DocumentTagsRequest,
     access_control: &AccessControl,
 ) -> Result<AddDocumentTagResponse> {
@@ -442,7 +441,7 @@ pub(crate) async fn add_document_tag_bridge(
 
 #[cfg(feature = "document_writable")]
 pub(crate) async fn remove_document_tag_bridge(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: DocumentTagsRequest,
     access_control: &AccessControl,
 ) -> Result<()> {
@@ -524,7 +523,7 @@ fn uploadable_file(
 
 #[cfg(feature = "document_writable")]
 pub(crate) async fn add_document_attachment_bridge(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: AddDocumentAttachmentRequest,
     access_control: &AccessControl,
     upload_dirs: &[std::path::PathBuf],
@@ -567,7 +566,7 @@ pub(crate) async fn add_document_attachment_bridge(
 }
 
 pub(crate) async fn get_document_details(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: GetDocumentDetailsRequest,
     access_control: &AccessControl,
 ) -> Result<DocumentDetailResponse> {
@@ -585,7 +584,7 @@ pub(crate) async fn get_document_details(
 }
 
 pub(crate) async fn get_document_comments_bridge(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: GetDocumentCommentsRequest,
     access_control: &AccessControl,
 ) -> Result<Vec<DocumentCommentResponse>> {
@@ -610,7 +609,7 @@ pub(crate) async fn get_document_comments_bridge(
 }
 
 pub(crate) async fn download_document_attachment_bridge(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: DownloadDocumentAttachmentRequest,
     access_control: &AccessControl,
 ) -> Result<DownloadedFile> {
@@ -638,7 +637,7 @@ pub(crate) async fn download_document_attachment_bridge(
 }
 
 pub(crate) async fn get_document_tree_tool(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: GetDocumentTreeRequest,
     access_control: &AccessControl,
 ) -> Result<GetDocumentTreeResponse> {
@@ -663,7 +662,7 @@ pub(crate) async fn get_document_tree_tool(
 
 #[cfg(feature = "document_writable")]
 pub(crate) async fn add_document_bridge(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: AddDocumentRequest,
     access_control: &AccessControl,
 ) -> Result<ContentWriteResult> {
@@ -700,7 +699,7 @@ pub(crate) async fn add_document_bridge(
 
 #[cfg(feature = "document_writable")]
 pub(crate) async fn delete_document_bridge(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: DeleteDocumentRequest,
     access_control: &AccessControl,
 ) -> Result<DeleteDocumentResponse> {
@@ -729,7 +728,7 @@ pub(crate) async fn delete_document_bridge(
 
 #[cfg(feature = "document_writable")]
 pub(crate) async fn update_document_bridge(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: UpdateDocumentRequest,
     access_control: &AccessControl,
 ) -> Result<ContentWriteResult> {
@@ -758,7 +757,7 @@ pub(crate) async fn update_document_bridge(
 
 #[cfg(feature = "document_writable")]
 pub(crate) async fn update_document_content_bridge(
-    client: Arc<Mutex<BacklogApiClient>>,
+    client: &Mutex<BacklogApiClient>,
     req: UpdateDocumentContentRequest,
     access_control: &AccessControl,
 ) -> Result<ContentWriteResult> {

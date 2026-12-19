@@ -12,7 +12,6 @@ use crate::issue::{
 };
 use crate::wiki::{bridge as wiki_bridge, request::GetWikiListRequest};
 use backlog_api_client::client::BacklogApiClient;
-use std::sync::Arc;
 use tokio::sync::Mutex;
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
@@ -25,8 +24,8 @@ fn client(server: &MockServer) -> BacklogApiClient {
         .with_api_key("dummy")
 }
 
-fn shared_client(server: &MockServer) -> Arc<Mutex<BacklogApiClient>> {
-    Arc::new(Mutex::new(client(server)))
+fn shared_client(server: &MockServer) -> Mutex<BacklogApiClient> {
+    Mutex::new(client(server))
 }
 
 fn public_only() -> AccessControl {
@@ -53,7 +52,7 @@ async fn shared_file_path_cannot_leave_the_checked_project() {
         "..\\..\\..\\SECRET\\files\\metadata\\",
     ] {
         let result = file_bridge::get_shared_files_list_tool(
-            shared_client(&server),
+            &shared_client(&server),
             GetSharedFilesListRequest {
                 project_id_or_key: "PUBLIC".to_string(),
                 path: traversal.to_string(),
@@ -97,7 +96,7 @@ async fn out_of_scope_issue_key_is_refused_before_the_fetch() {
     never_called(&server, "/api/v2/issues/SECRET-2").await;
 
     let details = issue_bridge::get_issue_details(
-        shared_client(&server),
+        &shared_client(&server),
         GetIssueDetailsRequest {
             issue_key: "SECRET-1".to_string(),
         },
@@ -110,7 +109,7 @@ async fn out_of_scope_issue_key_is_refused_before_the_fetch() {
     ));
 
     let related = issue_bridge::get_related_issues_impl(
-        shared_client(&server),
+        &shared_client(&server),
         GetRelatedIssuesRequest {
             issue_id_or_key: "SECRET-2".to_string(),
         },
@@ -130,7 +129,7 @@ async fn out_of_scope_project_key_is_refused_before_the_lookup_in_issue_add() {
     never_called(&server, "/api/v2/projects/SECRET").await;
 
     let result = issue_bridge::add_issue_impl(
-        shared_client(&server),
+        &shared_client(&server),
         AddIssueRequest {
             project_id_or_key: "SECRET".to_string(),
             summary: "summary".to_string(),
