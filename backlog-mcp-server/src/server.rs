@@ -684,7 +684,8 @@ impl Server {
     }
 }
 
-// Gate each writable router as a whole: rmcp's tool_router macro collects methods before their cfg attributes.
+// Gate each writable router as a whole, not method by method, so that a new write tool cannot reach the read-only
+// build through a forgotten cfg attribute.
 #[cfg(feature = "issue_writable")]
 #[tool_router(router = issue_writable_tool_router)]
 impl Server {
